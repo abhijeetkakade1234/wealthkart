@@ -21,7 +21,6 @@ import {FundSafetyHandler} from "./helpers/FundSafetyHandler.sol";
 ///         circle winds down and every member must get their money out (I-23).
 abstract contract FundSafetyInvariantBase is Test {
     uint256 internal constant DEC_1_2026 = 1_796_083_200;
-    uint256 internal constant FOUNDERS = 8;
     uint256 internal constant APPLICANTS = 5;
 
     CircleVault internal vault;
@@ -34,6 +33,26 @@ abstract contract FundSafetyInvariantBase is Test {
     /// @dev True: borrowers walk away in the wind-down and the circle must settle the defaults.
     function _adversarial() internal pure virtual returns (bool) {
         return false;
+    }
+
+    /// @dev Circle shape. The default is 8 founders (two of them contract wallets), up to 12
+    ///      members, quorum 50%, dormant after 2 missed months. The gridlock suites (RT-FS-02)
+    ///      use small circles and high quorums, where a few members who can't vote used to
+    ///      block every vote.
+    function _founders() internal pure virtual returns (uint256) {
+        return 8;
+    }
+
+    function _maxMembers() internal pure virtual returns (uint16) {
+        return 12;
+    }
+
+    function _quorumPct() internal pure virtual returns (uint8) {
+        return 50;
+    }
+
+    function _dormantAfter() internal pure virtual returns (uint8) {
+        return 2;
     }
 
     function _unit() internal pure returns (uint256) {
@@ -54,9 +73,9 @@ abstract contract FundSafetyInvariantBase is Test {
             secondFeeDay: 20,
             holidaysPerYear: 3,
             votingWindow: 48 hours,
-            quorumPct: 50,
-            maxMembers: 12,
-            dormantAfter: 2,
+            quorumPct: _quorumPct(),
+            maxMembers: _maxMembers(),
+            dormantAfter: _dormantAfter(),
             minPaidToVote: 1,
             rules: r
         });
@@ -73,7 +92,7 @@ abstract contract FundSafetyInvariantBase is Test {
         w[0] = new HostileWallet(address(this), HostileWallet.Mode.Reject);
         w[1] = new HostileWallet(address(this), HostileWallet.Mode.BurnGas);
         w[2] = new HostileWallet(address(this), HostileWallet.Mode.ReturnBomb);
-        for (uint256 i = 0; i < FOUNDERS - 2; ++i) {
+        for (uint256 i = 0; i < _founders() - 2; ++i) {
             actors.push(makeAddr(string.concat("fs_founder", vm.toString(i))));
         }
         actors.push(address(w[0]));
@@ -83,14 +102,14 @@ abstract contract FundSafetyInvariantBase is Test {
         }
         actors.push(address(w[2]));
 
-        address[] memory invitees = new address[](FOUNDERS - 1);
-        for (uint256 i = 1; i < FOUNDERS; ++i) {
+        address[] memory invitees = new address[](_founders() - 1);
+        for (uint256 i = 1; i < _founders(); ++i) {
             invitees[i - 1] = actors[i];
         }
         vm.prank(actors[0]);
         vault = CircleVault(payable(factory.createCircle(_cfg(), invitees)));
-        for (uint256 i = 1; i < FOUNDERS; ++i) {
-            if (i == FOUNDERS - 2 || i == FOUNDERS - 1) {
+        for (uint256 i = 1; i < _founders(); ++i) {
+            if (i == _founders() - 2 || i == _founders() - 1) {
                 HostileWallet(payable(actors[i]))
                     .exec(address(vault), 0, abi.encodeCall(CircleVault.acceptInvite, ()));
             } else {
@@ -292,7 +311,7 @@ abstract contract FundSafetyInvariantBase is Test {
             if (!m.active) continue;
             ++members_;
             if (m.dormant) ++dormant;
-            if (m.voter && !m.dormant && !m.exiting) ++voters;
+            if (m.voter && !m.dormant && !m.exiting && !m.frozen) ++voters;
             if (m.exiting) ++flagged;
         }
         assertEq(vault.memberCount(), members_, "I-21 memberCount");
@@ -314,7 +333,20 @@ abstract contract FundSafetyInvariantBase is Test {
         assertEq(bytes(why).length, 0, why);
     }
 
-    /// I-15..I-22 together in one campaign: forge runs each `invariant_*` as its own campaign,
+    /// I-24 No quorum gridlock (RT-FS-02, ADR 0064), in a snapshot: once the members who
+    ///      stopped paying are voted dormant (each such vote passes when everyone who can vote
+    ///      says yes), a fresh proposal's base is exactly the members who can vote, and it passes
+    ///      when they all say yes. Frozen members are never in a base.
+    function invariant_I24_noQuorumGridlock() public {
+        uint256 t0 = block.timestamp;
+        uint256 snap = vm.snapshotState();
+        string memory why = handler.quorumProbe();
+        vm.revertToState(snap);
+        vm.warp(t0);
+        assertEq(bytes(why).length, 0, why);
+    }
+
+    /// I-15..I-22 and I-24 together in one campaign: forge runs each `invariant_*` as its own campaign,
     ///      so the nightly deep profile runs only this one (`--match-test invariant_all`) to
     ///      get 1000 runs x depth 200 with every check after every call.
     function invariant_all() public {
@@ -356,7 +388,9 @@ abstract contract FundSafetyInvariantBase is Test {
         emit log_named_uint("exits paid", handler.nExitsPaid());
         emit log_named_uint("dissolution claims", handler.nDissolutionClaims());
         emit log_named_uint("withdrawals", handler.nWithdraws());
-        assertGt(handler.nLoanReqs(), 0, "no loans");
+        // A 3-founder circle often loses a member to an early exit, and loans need 3 members;
+        // its fuzz campaign reaches loans and defaults, the fixed walk may not.
+        if (_founders() >= 4) assertGt(handler.nLoanReqs(), 0, "no loans");
         assertGt(handler.nExitsPaid(), 0, "no exits paid");
         assertGt(handler.nVotes(), 0, "no member votes");
         afterInvariant();
@@ -371,6 +405,7 @@ abstract contract FundSafetyInvariantBase is Test {
         invariant_I20_tiesAndFreezesExact();
         invariant_I21_countsAndQueueExact();
         invariant_I22_exitAndWithdrawProbe();
+        invariant_I24_noQuorumGridlock();
     }
 
     /// I-23 After any sequence, the circle can wind down: every member gets their money out
@@ -413,5 +448,49 @@ contract FundSafetyUsdtAdversarialInvariantTest is FundSafetyInvariantBase {
 
     function _adversarial() internal pure override returns (bool) {
         return true;
+    }
+}
+
+/// @dev RT-FS-02 shape: 3 founders (one wallet, two contract wallets), room for one more,
+///      quorum 67%. One frozen or lapsed member is a third of every base; borrowers walk away.
+contract FundSafetyGridlockSmallInvariantTest is FundSafetyInvariantBase {
+    function _token() internal pure override returns (bool) {
+        return false;
+    }
+
+    function _adversarial() internal pure override returns (bool) {
+        return true;
+    }
+
+    function _founders() internal pure override returns (uint256) {
+        return 3;
+    }
+
+    function _maxMembers() internal pure override returns (uint16) {
+        return 4;
+    }
+
+    function _quorumPct() internal pure override returns (uint8) {
+        return 67;
+    }
+}
+
+/// @dev RT-FS-02 shape: 4 founders, room for 8 more, quorum 75%, dormant only after 3 missed
+///      months, so members stay behind (in the base, unable to vote) for a while first.
+contract FundSafetyGridlockQuorumInvariantTest is FundSafetyInvariantBase {
+    function _token() internal pure override returns (bool) {
+        return true;
+    }
+
+    function _founders() internal pure override returns (uint256) {
+        return 4;
+    }
+
+    function _quorumPct() internal pure override returns (uint8) {
+        return 75;
+    }
+
+    function _dormantAfter() internal pure override returns (uint8) {
+        return 3;
     }
 }

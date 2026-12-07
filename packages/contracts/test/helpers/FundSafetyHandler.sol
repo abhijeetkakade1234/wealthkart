@@ -673,6 +673,149 @@ contract FundSafetyHandler is Test {
         return "";
     }
 
+    // ================================================================ liveness: no quorum gridlock
+
+    /// @dev Counted in the quorum base (`voterCount`, ADR 0064).
+    function _counted(address a) internal view returns (bool) {
+        Membership.Member memory m = vault.memberOf(a);
+        return m.active && m.voter && !m.dormant && !m.exiting && !m.frozen;
+    }
+
+    /// @dev Counted and at most one period behind: can vote on anything opened now.
+    function _currentVoter(address a) internal view returns (bool) {
+        return _counted(a) && uint256(vault.memberOf(a).nextPeriod) + 1 >= vault.currentPeriod();
+    }
+
+    /// @dev Members who can vote now pay what is due, so the probe's own warps don't put them
+    ///      behind.
+    function _currentPay() internal {
+        for (uint256 i = 0; i < actors.length; ++i) {
+            if (!_currentVoter(actors[i])) continue;
+            for (uint256 k = 0; k < 3; ++k) {
+                (,,, bool due) = vault.amountDue(actors[i]);
+                if (!due) break;
+                contribute(i);
+            }
+        }
+    }
+
+    /// @dev Every member who can vote on member request `id` votes yes; if it is still open
+    ///      the window ends and it is finalized.
+    function _carryRequest(uint256 id) internal {
+        for (uint256 i = 0; i < actors.length; ++i) {
+            if (vault.getRequest(id).status != Membership.Status.Open) break;
+            if (vault.canVote(id, actors[i])) {
+                _call(actors[i], 0, abi.encodeCall(CircleVault.vote, (id, true)));
+            }
+        }
+        if (vault.getRequest(id).status == Membership.Status.Open) {
+            vm.warp(uint256(vault.getRequest(id).deadline) + 1);
+            try vault.finalize(id) {} catch {}
+        }
+    }
+
+    /// @dev A member counted in the base who can't vote (behind) and has missed enough months:
+    ///      returns them, or address(0). `waiting` is set when one is behind but not yet
+    ///      dormant-eligible (a holiday, or `dormantAfter` above 2).
+    function _behind() internal view returns (address who, bool waiting) {
+        for (uint256 i = 0; i < actors.length; ++i) {
+            address a = actors[i];
+            if (!_counted(a) || _currentVoter(a)) continue;
+            if (vault.periodsOverdue(a) >= vault.dormantAfter()) return (a, waiting);
+            waiting = true;
+        }
+    }
+
+    /// @notice I-24 (RT-FS-02, ADR 0064), run inside a snapshot by the suite: no quorum
+    ///         gridlock. From the current state: (1) every open vote closes; (2) every member who
+    ///         sits in the base but can't vote is voted dormant by the members who can (each
+    ///         such vote, with every eligible yes, must pass); (3) a fresh rule change must then
+    ///         have exactly the members who can vote in its base, and pass when they all say yes.
+    /// @return why Empty if every check held.
+    function quorumProbe() external returns (string memory why) {
+        if (vault.dissolved()) return "";
+        _closeAllVotes();
+        if (vault.dissolved()) return "";
+        _currentPay();
+        // (2) Clear the members who stopped paying. Each round removes one, or a month passes
+        // for one who is behind but not yet dormant-eligible.
+        for (uint256 round = 0; round < actors.length + 13; ++round) {
+            (address who, bool waiting) = _behind();
+            if (who == address(0)) {
+                if (!waiting) break;
+                vm.warp(block.timestamp + 31 days);
+                _currentPay();
+                continue;
+            }
+            // The proposer's yes may already decide it (a base of one, or a clear majority).
+            for (uint256 i = 0; i < actors.length; ++i) {
+                if (vault.openDormantOf(who) != 0 || vault.memberOf(who).dormant) break;
+                if (!_currentVoter(actors[i])) continue;
+                _call(actors[i], 0, abi.encodeCall(CircleVault.proposeDormant, (who)));
+            }
+            if (vault.memberOf(who).dormant) {
+                _currentPay();
+                continue;
+            }
+            uint256 id = vault.openDormantOf(who);
+            if (id == 0) {
+                // Nobody left who can vote: every remaining member is frozen or behind.
+                for (uint256 i = 0; i < actors.length; ++i) {
+                    if (_currentVoter(actors[i])) return "a dormant vote could not be opened";
+                }
+                return "";
+            }
+            _carryRequest(id);
+            if (!vault.memberOf(who).dormant) {
+                return "a dormant vote with every eligible voter saying yes did not pass";
+            }
+            _currentPay();
+        }
+        if (vault.dissolved()) return "";
+        (address left, bool still) = _behind();
+        if (left != address(0) || still) return ""; // ran out of rounds; not a gridlock claim
+
+        // (3) A fresh proposal: the base is exactly who can vote, and all-yes passes.
+        vm.warp(block.timestamp + 1 days + 1); // proposal cooldown
+        _currentPay();
+        (, uint64 effectiveAt) = vault.pendingRuleChange();
+        if (effectiveAt != 0) {
+            if (effectiveAt > block.timestamp) vm.warp(effectiveAt);
+            try vault.applyRuleChange() {} catch {}
+            _currentPay();
+        }
+        address proposer;
+        uint256 able;
+        for (uint256 i = 0; i < actors.length; ++i) {
+            if (!_currentVoter(actors[i])) continue;
+            if (proposer == address(0)) proposer = actors[i];
+            ++able;
+        }
+        if (proposer == address(0)) return "";
+        if (vault.voterCount() != able) return "the quorum base counts members who can't vote";
+        Rules.Params memory r = vault.rules();
+        r.tenorMonths = r.tenorMonths % 24 + 1;
+        if (!_call(proposer, 0, abi.encodeCall(CircleVault.proposeRuleChange, (r)))) {
+            return "a current voter could not propose a rule change";
+        }
+        uint256 pid = vault.proposalCount();
+        if (vault.proposal(pid).eligible != able) return "a new proposal's base != voters";
+        for (uint256 i = 0; i < actors.length; ++i) {
+            if (vault.proposal(pid).status != Governance.Status.Open) break;
+            if (vault.canVoteProposal(pid, actors[i])) {
+                _call(actors[i], 0, abi.encodeCall(CircleVault.voteProposal, (pid, true)));
+            }
+        }
+        if (vault.proposal(pid).status == Governance.Status.Open) {
+            vm.warp(uint256(vault.proposal(pid).deadline) + 1);
+            try vault.finalizeProposal(pid) {} catch {}
+        }
+        if (vault.proposal(pid).status != Governance.Status.Approved) {
+            return "a rule change every eligible voter backed did not pass";
+        }
+        return "";
+    }
+
     // ================================================================ liveness: wind down
 
     /// @dev Outcome of the last `windDown`.
