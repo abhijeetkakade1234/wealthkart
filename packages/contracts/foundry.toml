@@ -37,6 +37,16 @@ runs = 5000
 runs = 512
 depth = 200
 
+# Fund-safety campaign (ADR 0062): run locally and nightly, not on every PR.
+# FOUNDRY_PROFILE=deep forge test --match-path "test/*Invariant.t.sol"
+[profile.deep.fuzz]
+runs = 20000
+
+[profile.deep.invariant]
+runs = 1000
+depth = 200
+show_metrics = true
+
 [fmt]
 line_length = 100
 tab_width = 4

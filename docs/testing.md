@@ -45,6 +45,16 @@ Known gaps:
 - I-12u (USDT circles, ADR 0046) `token.balanceOf(vault) >= totalAssets - loansOutstanding + totalWithdrawable`, and equal to it plus tokens sent straight to the vault; run with random installments, loans, interest, repayments, exits, withdrawals, donations and Tether-style freezes (`CircleVault.usdtInvariant.t.sol`)
 - I-13 The exit queue is a consistent linked list of live exits; exactly the queued members are flagged `exiting`, and `voterCount` leaves them out (ADR 0043)
 - I-14 (ADR 0056) An open nominee claim is an open `Kind.Claim` request about a dormant member, asked by that member's current nominee, with `yes + no <= eligible`; an approved one is a live queue entry of a dormant member paid to the nominee who asked; never both; a member who left has no nominee. Run with random dormancy, claims, votes, cancels, wakes, payments, exits and payouts (`CircleVault.nomineeInvariant.t.sol`, plus nominee actions in the exits invariant), with the solvency invariant I-12 counting the nominee's `withdrawable`
+- I-15..I-23 (fund-safety campaign, ADR 0062, `CircleVault.fundSafetyInvariant.t.sol`): one handler mixes every member action across a circle's whole life, for AVAX and USDT, with wallets that refuse AVAX, burn gas or return-bomb, Tether-style freezes, a token fee up to 1% and forced money. Four suites: AVAX and USDT, each with honest borrowers or borrowers who walk away in the wind-down
+- I-15 Conservation, exact: vault balance = `totalAssets - loansOutstanding + Σ withdrawable + forced money`
+- I-16 `loansOutstanding` = Σ open principal ≤ `totalAssets`
+- I-17 Σ shares = `totalShares`; Σ stakes at NAV ≤ `totalAssets`; what nobody can take is only rounding dust (≤ TA × 1e6 / TS + one unit per member); no assets without shares
+- I-18 No payout (exit, batch, upkeep, dissolution claim) lowers the stake of a member who stays
+- I-19 The guardian pause ends within 14 days of its start, and is off once the guardian role ends
+- I-20 `loanTies` and `frozen` are exact for every member (a stale tie would lock a member in)
+- I-21 `memberCount`, `voterCount`, `dormantCount`, `exitsWaiting` and the queue length are exact
+- I-22 Liveness from every state (snapshot probe): `processExits(60)` with 15M gas never reverts; refused payouts can be pulled by a wallet that accepts; a member with no loan ties who asks to exit is paid when the notice ends, or waits only because money is lent out
+- I-23 Liveness after every run (`afterInvariant`): every member gets out (exits or dissolution claims; defaults settled by vote or, after the grace, by anyone), refused payouts are pulled, and the vault ends holding only forced money
 
 ## Scenario catalogue
 
@@ -202,6 +212,20 @@ Known gaps:
 - S-ACCT-11 G1 replay: current value ₹35,73,552 = cash ₹7,37,552 + UTI ₹5,01,000 + loans ₹23,35,000
 - S-ACCT-12 G1 replay: interest earned ₹8,65,375 = net Debit + outstanding; the sheet's two outstanding copies agree
 - S-ACCT-13 G1 replay: fund XIRR Apr-18..Nov-26 ≈ 9.06% a year (installments on the 10th, value on 30 Nov 26)
+
+### Fund safety (S-FS, ADR 0062)
+
+From [`redteam/2026-12-07-fund-safety.md`](redteam/2026-12-07-fund-safety.md). Tests: `CircleVault.fundSafety.t.sol`, `CircleVault.gasBounds.t.sol`, `CircleVault.g1Lifecycle.t.sol`, `CircleVault.fundSafetyInvariant.t.sol`, `libraries/MathSymbolic.t.sol`.
+
+- S-FS-01 The fund-safety handler is deep: a fixed 2,500-call walk reaches votes, loans and paid exits with every invariant checked, then winds the circle down (all four suites)
+- S-FS-02 Wallets that refuse AVAX, burn all gas or return-bomb sit at the front of the exit queue → one batch pays everyone behind them; their payouts wait in `withdrawable` and arrive in full once the wallets accept
+- S-FS-03 (USDT) Tether freezes the first member in the queue and turns on a 1% fee → the rest are paid; the frozen member's `withdraw` fails until unfrozen, then pays; books match the token balance
+- S-FS-04 The guardian pauses and disappears → exits, installments, interest, repayments keep working; loans and joins wait; the pause ends by itself after 14 days; no second pause within 90 days
+- S-FS-06 (RT-FS-01) Two defaulted loans freeze four of six members; the honest member's exit waits for cash and no vote can reach quorum → after `SETTLE_GRACE_MONTHS` anyone settles both loans with no vote, the honest member is paid every wei left and the vault ends empty
+- S-FS-06b Inside the grace a settle still needs a vote (an outsider is refused); a borrower who cures keeps their shares and can't be settled later
+- S-FS-GAS-01..06 Gas at the bounds, storage cold: 50-member creation; `processExits(50)` over 49 gas-burning AVAX exits and 49 USDT exits; `claimExit` by the 49th in the queue; `performUpkeep`; 20 open join requests, 29 open loan requests and their paginated reads; `payInterest` after 6 years and `contribute` 10 years behind; 50 dissolution claims. Every call under 8M (half a C-Chain block)
+- S-FS-LIFE-01 A G1-like circle lives eight years (late payments, holidays, 20+ loans with guarantors, one default settled by vote, a leaver, a newcomer, a rule change), then dissolves: at every month-end balance = books, and at the end the vault holds exactly 0 and every wei is back in a wallet
+- S-FS-MATH Symbolic (Halmos) and fuzz: deposit-then-exit never profits; one or two stakes never exceed assets; an exit never dilutes stayers; shares are monotone; the exit fee rounds for the circle; late fees are bounded, monotone in time and never raised by a holiday; periods are monotone and contain their timestamp. Halmos timed out on all of them (non-linear maths; see the fund-safety report), so the fuzz mirrors are what runs
 
 ### Circle lifecycle (S-LIFE)
 
