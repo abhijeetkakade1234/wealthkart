@@ -12,7 +12,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { CirclePauseBanner } from "@/components/exits/pause";
 import { Pagination, usePageParam } from "@/components/app/pagination";
 import { EmptyArt } from "@/components/art";
-import { ErrorBoundary, InlineAlert, StateView } from "@/components/kit";
+import { HistoryView } from "@/components/app/history-view";
+import { ErrorBoundary, StateView } from "@/components/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequireWallet } from "@/components/wallet/require-wallet";
 import { useCoreWallet } from "@/components/wallet/use-core-wallet";
@@ -181,77 +182,75 @@ function Feed({ id }: { id: Address }) {
         </label>
       </div>
 
-      {q.data?.partial && <InlineAlert tone="info">{t("activity.partial")}</InlineAlert>}
-
-      {q.isPending ? (
-        <StateView
-          state="loading"
-          label={t("activity.reading")}
-          skeleton={
-            <div className="grid gap-3">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-16 rounded-[12px]" />
-              ))}
-            </div>
-          }
-        />
-      ) : q.isError ? (
-        <StateView state="error" onRetry={() => q.refetch()} />
-      ) : filtered.length === 0 ? (
-        <StateView
-          state="empty"
-          illustration={<EmptyArt variant="activity" />}
-          message={feed.length === 0 ? t("activity.emptyNone") : t("activity.emptyNoMatch")}
-        />
-      ) : (
-        <>
-          <ol className="grid divide-y divide-line-soft rounded-[14px] border border-border bg-card">
-            {shown.map((item) => {
-              const Icon = KIND_ICON[item.kind];
-              const url = chainId ? explorerTxUrl(chainId, item.tx) : null;
-              const at = times.get(String(item.block));
-              return (
-                <li
-                  key={item.id}
-                  className="flex items-start gap-4 px-6 py-5"
-                  data-testid="activity-item"
-                  data-kind={item.kind}
-                >
-                  <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                    <Icon className="size-4" strokeWidth={1.5} aria-hidden />
-                  </span>
-                  <div className="grid min-w-0 flex-1 gap-1">
-                    <p className="text-[14.5px] leading-snug">{item.text(name)}</p>
-                    <p className="text-[12.5px] text-muted-foreground">
-                      {at ? formatWhen(at) : " "}
-                    </p>
-                  </div>
-                  {url && (
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                      aria-label={t("activity.viewTx")}
-                    >
-                      {t("activity.snowtrace")}
-                      <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <div className="rounded-[14px] border border-border bg-card">
-            <Pagination
-              page={current}
-              pageSize={PAGE_SIZE}
-              total={filtered.length}
-              noun="entries"
-            />
+      <HistoryView
+        q={q}
+        loadingLabel={t("activity.reading")}
+        skeleton={
+          <div className="grid gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-16 rounded-[12px]" />
+            ))}
           </div>
-        </>
-      )}
+        }
+      >
+        {() =>
+          filtered.length === 0 ? (
+            <StateView
+              state="empty"
+              illustration={<EmptyArt variant="activity" />}
+              message={feed.length === 0 ? t("activity.emptyNone") : t("activity.emptyNoMatch")}
+            />
+          ) : (
+            <>
+              <ol className="grid divide-y divide-line-soft rounded-[14px] border border-border bg-card">
+                {shown.map((item) => {
+                  const Icon = KIND_ICON[item.kind];
+                  const url = chainId ? explorerTxUrl(chainId, item.tx) : null;
+                  const at = times.get(String(item.block));
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-start gap-4 px-6 py-5"
+                      data-testid="activity-item"
+                      data-kind={item.kind}
+                    >
+                      <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                        <Icon className="size-4" strokeWidth={1.5} aria-hidden />
+                      </span>
+                      <div className="grid min-w-0 flex-1 gap-1">
+                        <p className="text-[14.5px] leading-snug">{item.text(name)}</p>
+                        <p className="text-[12.5px] text-muted-foreground">
+                          {at ? formatWhen(at) : " "}
+                        </p>
+                      </div>
+                      {url && (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                          aria-label={t("activity.viewTx")}
+                        >
+                          {t("activity.snowtrace")}
+                          <ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden />
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="rounded-[14px] border border-border bg-card">
+                <Pagination
+                  page={current}
+                  pageSize={PAGE_SIZE}
+                  total={filtered.length}
+                  noun="entries"
+                />
+              </div>
+            </>
+          )
+        }
+      </HistoryView>
     </div>
   );
 }

@@ -13,7 +13,7 @@ import type { PublicPage } from "./pages";
  * storage key, a third-party request or a new indexer table, update PRIVACY in the same PR.
  */
 
-const UPDATED = "2026-12-07";
+const UPDATED = "2026-12-08";
 
 /** Shown at the top of every legal page until the lawyer review is done. */
 export const DRAFT_NOTE =
@@ -105,7 +105,7 @@ export const PRIVACY: PublicPage = {
             "It runs on Cloudflare Workers with a Cloudflare D1 database.",
             "It holds circle addresses, block numbers and the events those circles emitted: payments, votes, display names, loans and exits.",
             "It also keeps health alerts about circle balances, for our own monitoring.",
-            "Its API is public. If it is down, the app reads the chain directly.",
+            "Its API is public. The app reads circle history and charts only from it, so if it is down they say so until it is back; balances and payments are read from the chain directly.",
           ],
         },
       ],

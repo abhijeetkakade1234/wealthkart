@@ -222,6 +222,9 @@ export const msg = {
   staleHours_one: "Showing saved data from {count} hour ago",
   staleHours_other: "Showing saved data from {count} hours ago",
   loadFailed: "We couldn't load this right now. Your money is safe. Try again in a moment.",
+  historyUnavailable:
+    "We can't load this circle's history right now. Balances and payments still work. Try again in a moment.",
+  historyCatchingUp: "Reading this circle's history. New circles show up here within a minute.",
   txFailed: "This didn't go through. Nothing was sent except the network fee. You can try again.",
 
   // Access cards
