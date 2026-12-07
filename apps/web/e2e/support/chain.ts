@@ -107,6 +107,16 @@ export async function warpToDayThisMonth(day: number) {
   await rpc("evm_mine");
 }
 
+/**
+ * Moves the chain past this month's due day if it isn't already, so a circle created next
+ * starts owing from next month (ADR 0028) whatever today's real date is. Without it, tests
+ * that count payments break on the 1st to the due day.
+ */
+export async function warpPastDueDay(dueDay = 10) {
+  const now = new Date((await chainNow()) * 1000);
+  if (now.getUTCDate() <= dueDay) await warpToDayThisMonth(dueDay + 5);
+}
+
 /** AVAX balance of an address in wei. */
 export async function balanceOf(address: string): Promise<bigint> {
   return BigInt(await rpc<string>("eth_getBalance", [address, "latest"]));
