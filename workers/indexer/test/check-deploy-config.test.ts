@@ -18,7 +18,7 @@ const values = {
 };
 
 describe("indexer deploy settings check (ADR 0061)", () => {
-  it("S-DEPLOY-01 the committed wrangler.toml is refused for fuji and mainnet, naming all three placeholders", () => {
+  it("S-DEPLOY-02 the committed wrangler.toml is refused for fuji and mainnet, naming all three placeholders", () => {
     for (const network of ["fuji", "mainnet"] as const) {
       const problems = checkDeployConfig(real, network);
       expect(problems).toHaveLength(3);
@@ -28,7 +28,7 @@ describe("indexer deploy settings check (ADR 0061)", () => {
     }
   });
 
-  it("S-DEPLOY-02 filling the fuji section the way docs/deploy.md step 3 says passes; mainnet stays refused", () => {
+  it("S-DEPLOY-03 filling the fuji section the way docs/deploy.md step 3 says passes; mainnet stays refused", () => {
     const filled = fillNetworkSection(real, "fuji", values);
     expect(checkDeployConfig(filled, "fuji")).toEqual([]);
     expect(checkDeployConfig(filled, "mainnet")).toHaveLength(3);
@@ -38,19 +38,19 @@ describe("indexer deploy settings check (ADR 0061)", () => {
     expect(filled.split("\n")).toHaveLength(real.replace(/\r\n/g, "\n").split("\n").length);
   });
 
-  it("S-DEPLOY-03 FROM_BLOCK left at 0 is refused even when the rest is filled", () => {
+  it("S-DEPLOY-04 FROM_BLOCK left at 0 is refused even when the rest is filled", () => {
     const filled = fillNetworkSection(real, "fuji", { ...values, fromBlock: 0 });
     expect(checkDeployConfig(filled, "fuji")).toEqual([expect.stringMatching(/FROM_BLOCK/)]);
   });
 
-  it("S-DEPLOY-04 the mainnet section is read only up to [env.e2e], so e2e values never count", () => {
+  it("S-DEPLOY-05 the mainnet section is read only up to [env.e2e], so e2e values never count", () => {
     const filled = fillNetworkSection(real, "mainnet", values);
     expect(checkDeployConfig(filled, "mainnet")).toEqual([]);
     expect(networkSection(filled, "mainnet")).not.toMatch(/env\.e2e/);
     expect(checkDeployConfig(filled, "fuji")).toHaveLength(3);
   });
 
-  it("S-DEPLOY-05 a malformed factory address and an unknown network are refused", () => {
+  it("S-DEPLOY-06 a malformed factory address and an unknown network are refused", () => {
     const bad = fillNetworkSection(real, "fuji", { ...values, factory: "0x1234" });
     expect(checkDeployConfig(bad, "fuji")).toEqual([expect.stringMatching(/FACTORY/)]);
     expect(checkDeployConfig(real, "devnet")).toEqual([expect.stringMatching(/Unknown network/)]);
