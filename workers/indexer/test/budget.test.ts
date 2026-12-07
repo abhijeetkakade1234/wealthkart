@@ -277,5 +277,5 @@ describe("subrequest budget (ADR 0058)", () => {
     expect(second.report.index!.indexedTo).toBeGreaterThan(first.report.index!.indexedTo);
     // The reserves add up to less than the budget, so catch-up always gets some.
     expect(MONITOR_RESERVE + PUSH_RESERVE + 1).toBeLessThan(SUBREQUEST_LIMIT);
-  });
+  }, 60_000); // Real Web Push encryption for 60 messages: seconds when the CPU is busy.
 });
