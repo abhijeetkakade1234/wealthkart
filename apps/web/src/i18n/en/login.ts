@@ -24,6 +24,28 @@ export const login = {
   checkAgain: "I've installed it, check again",
   wrongNetwork: "Your wallet is connected but on a different network.",
   openingCircles: "Opening your circles…",
+  phoneOption: "Use Core on your phone",
+  phonePreparing: "Getting a code ready…",
+  phoneScanTitle: "Scan with Core",
+  phoneScanHint:
+    "Open Core on your phone, tap the scan button and point it at this code. Then approve WealthKart in Core.",
+  phoneOpenTitle: "Open Core to connect",
+  phoneOpenHint:
+    "Core opens and asks you to approve WealthKart. After you approve, come back to this tab.",
+  phoneOpen: "Open Core",
+  phoneWaiting: "Waiting for Core",
+  phoneExpiresIn: "Code works for {time}",
+  phoneCancel: "Cancel",
+  phoneExpiredTitle: "This code has expired",
+  phoneExpired: "Codes last 5 minutes. Get a new one and scan it with Core.",
+  phoneNewCode: "Get a new code",
+  phoneFailedTitle: "Couldn't connect to Core on your phone",
+  phoneTryAgain: "Try again",
+  phoneDone: "Connected. Opening your circles…",
+  phoneNoApp: "No Core on your phone yet?",
+  phoneGetApp: "Get the app",
+  phoneRelay:
+    "The connection goes through WalletConnect's relay, which sees your wallet address but never your keys.",
 } as const;
 
 registerEn("login", login);
