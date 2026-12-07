@@ -1,6 +1,6 @@
 # 0052. Payment reminders by Web Push from the indexer Worker
 
-- **Status:** Accepted
+- **Status:** Accepted; "not set up" state superseded by [0063](0063-indexer-required-no-rpc-history.md)
 - **Date:** 2026-11-16
 
 ## Context

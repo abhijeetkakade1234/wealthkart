@@ -304,8 +304,11 @@ From [`redteam/2026-12-07-fund-safety.md`](redteam/2026-12-07-fund-safety.md). T
 - S-ACT-02 Monthly series: each installment counts in the month it's for; value accumulates; the share index starts at 1.00 and fees lift it
 - S-ACT-03 Heatmap squares: before joining, on time, late, paid after a holiday, missed (holiday months only after the next due moment), due, upcoming, dormant (between dormant and wake)
 - S-ACT-05 Activity feed: every known event becomes one plain sentence, newest first; join and dormant votes name who they're about; filter by type; search names, addresses and tx hashes
-- S-ACT-04 Event reading: lifetime split into RPC-sized block ranges; very old circles keep the newest chunks and say so; only known events are used
+- S-ACT-04 Event reading: only known events are used (the RPC block-range reader is gone, ADR 0063)
 - S-ACT-06 Backup wallet events read as plain sentences: naming or removing a backup wallet, the claim, votes on it (whose share), the result (a pass told once), a cancel and the payout; searchable by the backup wallet's address (ADR 0058)
+- S-ACT-07 History only from the indexer (ADR 0063): an indexer error (5xx, network failure, no URL) or an indexer on another chain throws instead of reading the RPC or returning an empty history
+- S-ACT-08 The indexer answers `known: false` (a circle created a moment ago, or a fresh indexer): the client returns "catching up" after one request, with no logs
+- S-ACT-09 History widget states: loading until the first answer; error with Retry if the indexer fails before any data; a failed refresh keeps the last copy as stale with when it was fetched; more than 150 blocks behind is stale, dated by the newest indexed block; catching up shows a loader and the catching-up message (not an error, not an empty list); fast polling (5 s) while catching up or behind, 30 s when level
 
 ### Indexer (S-IDX)
 
@@ -314,7 +317,7 @@ From [`redteam/2026-12-07-fund-safety.md`](redteam/2026-12-07-fund-safety.md). T
 - S-IDX-03 Re-running changes nothing; stops at the chunk limit and resumes next time
 - S-IDX-04 Pages results; rejects bad addresses and paging values; 404 and 405 for other routes and methods
 - S-IDX-05 RPC down: answers from what is already indexed
-- S-IDX-06 App client: revives bigints, pages through, ignores logs past the first page's cursor, ignores an indexer on another chain
+- S-IDX-06 App client: revives bigints, pages through, ignores logs past the first page's cursor (an indexer on another chain is an error, S-ACT-07)
 - S-IDX-07 D1 soft size limit: the indexer stops storing new events and its cursor, `/v1/health` reports `full` and the size; no limit keeps indexing
 - S-IDX-08 Backup wallet events (`NomineeSet`, `NomineeClaimRequested`, `NomineeClaimApproved`, `NomineeClaimCancelled`, `NomineePaid`, ADR 0056) logged by a circle are decoded by the real viem reader, stored and served by the API with their arguments (ADR 0058)
 - S-IDX-09 The monitor reads 200 circles (AVAX and USDT) in 4 Multicall3 `aggregate3` calls; a circle whose calls revert (or whose token balance can't be read) gets an `unreadable` alert while the others are checked; a circle without `asset()` counts as AVAX; alerts resolve once fixed; an RPC that is down skips the batch without alerts; a short budget checks one batch and the next run carries on (ADR 0058)
@@ -412,10 +415,12 @@ Worker tests in `workers/indexer/test/push-*.test.ts` (D1 on node:sqlite); app t
 - S-WEB-61 One stake, one loan (ADR 0043): borrowers with a live request or loan and guarantors who accepted one are tied, so the guarantor picker leaves them out and a guarantor can't ask; asking is also refused while you've asked to leave; a loan's own `defaultAfter` decides when it can be marked as defaulted
 - S-WEB-62 Circle asset helpers (ADR 0046): `vault.asset()` zero = AVAX/18 decimals, else USDT/6; amounts format, parse (extra decimals refused) and chart in the right unit; loan, rule and CSV text name the circle's asset
 - S-WEB-63 Create form (ADR 0045, 0046): AVAX by default with a cap of 12; USDT parses 6 decimals and sends `asset = 1`; caps 2 and 51 refused, 3 and 50 accepted, a note above 20; more starting members than the cap refused
-- S-WEB-64 Core on your phone (ADR 0060): the WalletConnect connector exists only with `NEXT_PUBLIC_WC_PROJECT_ID`; blank counts as unset
+- S-WEB-64 Core on your phone (ADR 0060, 0063): every build has the WalletConnect connector next to the extension; the project id is read at build time, trimmed
 - S-WEB-65 The phone path is Core only: no WalletConnect modal or wallet list, no telemetry, `core://wc?uri=` deep link with the pairing uri encoded, phones (and iPads that say Mac) get the link, computers the QR
 - S-WEB-66 WalletConnect code loads only when used: page-load checks answer without loading it; connect loads it with the target chain and remembers the session; reload restores it and forgets a session Core no longer has; Cancel and expiry stop a waiting pairing and drop the proposal; disconnect and a phone-side end clear the flag
-- S-WEB-67 A Fuji or mainnet build stops with a plain message when a required setting (`NEXT_PUBLIC_WC_PROJECT_ID`) is missing; local builds against anvil are exempt
+- S-WEB-67 Replaced by S-WEB-68 (local builds are no longer exempt, ADR 0063)
+- S-WEB-68 Every build, local ones included, stops with a plain message naming the setting and the deploy step when `NEXT_PUBLIC_INDEXER_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` or `NEXT_PUBLIC_WC_PROJECT_ID` is missing or blank; all missing ones are listed at once (ADR 0063)
+- S-WEB-69 A malformed setting stops the build too: an indexer URL that isn't `https://` (plain http only for a local indexer with a local chain) or isn't a URL; a VAPID key that isn't base64url, isn't 65 bytes (a pasted private key) or doesn't start with 0x04
 
 ### Landing page (S-LAND)
 
@@ -520,8 +525,10 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-36 When the push service says a device is gone (410), the test button says so and the card is back to "Turn on reminders"
 - S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. The activity page, searched by the backup wallet's address, shows naming, the claim, the pass and the payout in plain words (read through the indexer, ADR 0058). A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
 - S-E2E-51 A dormant member who is fine sees "Someone asked for your share", can't change the backup wallet while it runs, cancels the claim, and is no longer dormant
-- S-E2E-52 On a computer, sign-in shows "Use Core on your phone" (under Connect Core with the extension, under Get Core without); nothing goes to WalletConnect before the tap; tapping shows a QR code, "Waiting for Core", a 5-minute countdown and the relay note, still on one screen; Cancel returns and a second try gets a fresh code; after 5 minutes the code says it expired and offers a new one; a build without a project id has no phone option. The relay is stubbed in the page
+- S-E2E-52 On a computer, sign-in shows "Use Core on your phone" (under Connect Core with the extension, under Get Core without); nothing goes to WalletConnect before the tap; tapping shows a QR code, "Waiting for Core", a 5-minute countdown and the relay note, still on one screen; Cancel returns and a second try gets a fresh code; after 5 minutes the code says it expired and offers a new one. The relay is stubbed in the page
 - S-E2E-53 On a phone browser the phone option leads; tapping it shows "Open Core" with a `core://wc?uri=` link carrying a real pairing uri and no QR; Cancel returns
+- S-E2E-54 The indexer answers 500: the activity page and the circle charts show "We can't load this circle's history right now" with Retry, never an empty feed; the rest of the page works; once the indexer is back, Retry brings the history in (ADR 0063)
+- S-E2E-55 The indexer is unreachable (connection refused): the same error and Retry recovers. The indexer 200 blocks behind: the feed stays with "Showing saved data from ..." and Refresh, which clears it once caught up. The indexer hasn't reached the circle (`known: false`): the charts say the history is being read (no error) and fill in by themselves, without a click, once it has
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
 
 ### Fuji deploy rehearsal (S-REH, ADR 0061)
