@@ -22,7 +22,7 @@
 | `test/`          | Unit tests on Node's built-in SQLite through the same D1 interface (`sqlite-d1.ts`)                                                         |
 | `wrangler.toml`  | Fuji settings, D1 binding, cron; `[env.e2e]` points at the local anvil chain                                                                |
 
-**Free tier:** D1 allows 500 MB per database. At `D1_SOFT_LIMIT_MB` (450) the indexer stops storing new events and raises an `index-full` alert; the app reads newer blocks from the RPC (ADR 0047).
+**Free tier:** D1 allows 500 MB per database. At `D1_SOFT_LIMIT_MB` (450) the indexer stops storing new events and raises an `index-full` alert; the app shows history as stale until the database is cleared or moved (ADR 0047, 0063).
 
 **What's indexed:** every event in the SDK's vault ABI, stored by name with its arguments, so new events (e.g. the backup wallet events of ADR 0056) need no migration. Unknown events are skipped.
 

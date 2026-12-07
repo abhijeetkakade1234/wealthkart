@@ -24,7 +24,7 @@ export interface Config {
   /**
    * Soft size limit in bytes (ADR 0047). D1's free tier allows 500 MB per database; once a
    * write reports a size at or above this, the indexer stops storing new events and the app
-   * reads the rest from the RPC, as it does when the indexer is behind. 0 = no limit.
+   * shows history as stale ("last updated", ADR 0063) until the database is cleared. 0 = no limit.
    */
   sizeLimitBytes?: number;
 }

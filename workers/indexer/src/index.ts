@@ -43,7 +43,7 @@ function config(env: Env): Config {
     factory: env.FACTORY,
     fromBlock: BigInt(env.FROM_BLOCK || "0"),
     chunk: BigInt(env.LOG_CHUNK || "2048"),
-    confirmations: BigInt(env.CONFIRMATIONS || "1"),
+    confirmations: BigInt(env.CONFIRMATIONS || "0"),
     sizeLimitBytes: Number(env.D1_SOFT_LIMIT_MB || "450") * 1024 * 1024,
   };
 }
