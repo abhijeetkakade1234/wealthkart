@@ -67,9 +67,9 @@ It prints a `database_id`. In `workers/indexer/wrangler.toml`, top section (not 
 - `FACTORY` = `circleFactory` from `43113.json`
 - `FROM_BLOCK` = `fromBlock` from `43113.json`. **Don't leave it at 0**, or the indexer reads the whole Fuji chain from its first block, which takes days and burns the free-tier limits.
 
-## 4. Reminder keys (optional, can be done later)
+## 4. Reminder keys (required)
 
-Reminders stay off until both keys are set; everything else works without them.
+Every build needs the public key (ADR 0063): `next build` stops with "can't go ahead" until `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is set to a valid key, and the Worker answers reminder requests with 503 until it has both halves.
 
 ```bash
 pnpm --filter @wealthkart/indexer vapid:keys
@@ -85,7 +85,7 @@ Commit the `wrangler.toml` changes (`chore: fuji indexer settings`), push, and m
 
 1. **Actions → Deploy indexer → Run workflow**, same branch, network `fuji`.
 2. The workflow refuses to run while `database_id`, `FACTORY` or `FROM_BLOCK` are still placeholders (`workers/indexer/scripts/check-deploy-config.mjs`; run it yourself with `node workers/indexer/scripts/check-deploy-config.mjs --network fuji`). It applies the D1 migrations, then deploys the Worker.
-3. Copy the Worker URL from the log (like `https://wealthkart-indexer.<your-subdomain>.workers.dev`).
+3. Copy the Worker URL from the log (like `https://wealthkart-indexer.<your-subdomain>.workers.dev`). The web build needs it (step 6): circle history, the activity feed and the charts come only from the indexer (ADR 0063), so the build fails without it, and if the Worker is down those screens say so until it is back.
 
 Check: open `<worker URL>/v1/health` in a browser. It shows `chainId` 43113, and `indexedTo` should climb toward the current Fuji block within a few minutes. `push` is `true` once the reminder keys are set.
 
@@ -95,15 +95,17 @@ Recommended: in Cloudflare **Security → WAF → Rate limiting rules**, add a r
 
 **Workers & Pages → wealthkart → Settings → Environment variables**, for both **Production** and **Preview**:
 
-| Variable                       | Value                                |
-| ------------------------------ | ------------------------------------ |
-| `NEXT_PUBLIC_NETWORK`          | `fuji`                               |
-| `NEXT_PUBLIC_INDEXER_URL`      | the Worker URL from step 5           |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the public key from step 4 (if done) |
-| `NEXT_PUBLIC_WC_PROJECT_ID`    | the Reown project id (required)      |
-| `NODE_VERSION`                 | `22`                                 |
+| Variable                       | Value                              |
+| ------------------------------ | ---------------------------------- |
+| `NEXT_PUBLIC_NETWORK`          | `fuji`                             |
+| `NEXT_PUBLIC_INDEXER_URL`      | the Worker URL from step 5 (https) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the public key from step 4         |
+| `NEXT_PUBLIC_WC_PROJECT_ID`    | the Reown project id               |
+| `NODE_VERSION`                 | `22`                               |
 
-**Core on your phone (required, ADR 0060).** `NEXT_PUBLIC_WC_PROJECT_ID` lets members sign in from a phone's normal browser with the Core app. The build stops with "missing required settings" until it is set. To get one:
+**All three `NEXT_PUBLIC_` settings above are required (ADR 0063).** The build stops with a plain message naming the missing or malformed one and the step to get it: the indexer URL must be `https://`, the VAPID key must be the 65-byte public key (not the private one). There's no optional feature left to switch off.
+
+**Core on your phone (ADR 0060).** `NEXT_PUBLIC_WC_PROJECT_ID` lets members sign in from a phone's normal browser with the Core app. The build stops with "missing required settings" until it is set. To get one:
 
 1. Sign in at [cloud.reown.com](https://cloud.reown.com) (free plan) and create a project for the app side (**AppKit**), named WealthKart. We use only its project id, not AppKit itself.
 2. Copy its **Project ID** into `NEXT_PUBLIC_WC_PROJECT_ID` for Production and Preview.
@@ -125,7 +127,7 @@ With Core Wallet on Fuji, using two or three wallets:
 3. Invite a second wallet with the circle link, accept the join, pay one installment each.
 4. Request a small loan, vote from the other wallet, see it arrive.
 5. Check the activity feed and charts fill in (indexer working) and each entry links to Snowtrace.
-6. Turn on reminders in a circle (if step 4 was done) and check the browser asks for permission.
+6. Turn on reminders in a circle and check the browser asks for permission.
 
 Anything wrong: the Actions run logs, the Worker's **Logs** tab in Cloudflare, and the browser console are the three places to look.
 

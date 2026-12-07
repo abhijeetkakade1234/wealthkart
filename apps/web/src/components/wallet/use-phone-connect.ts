@@ -4,12 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type Connector, useConnect } from "wagmi";
 
 import { toFriendlyError } from "@/lib/messages";
-import {
-  PAIRING_TTL_MS,
-  PHONE_CONNECTOR_ID,
-  PhoneConnectCancelled,
-  WC_PROJECT_ID,
-} from "@/lib/phone-wallet";
+import { PAIRING_TTL_MS, PHONE_CONNECTOR_ID, PhoneConnectCancelled } from "@/lib/phone-wallet";
 import { TARGET_CHAIN } from "@/lib/wagmi";
 
 /** Where "Use Core on your phone" is (ADR 0060). */
@@ -47,7 +42,6 @@ export function usePhoneConnect() {
   const { connectors, connectAsync } = useConnect();
   const connector = connectors.find((c) => c.id === PHONE_CONNECTOR_ID) as
     PhoneConnector | undefined;
-  const available = Boolean(WC_PROJECT_ID) && Boolean(connector);
   const [state, setState] = useState<PhoneStep>({ step: "idle" });
   // Each attempt has a number, so a late answer from an old attempt changes nothing.
   const attempt = useRef(0);
@@ -111,5 +105,5 @@ export function usePhoneConnect() {
     };
   }, []);
 
-  return { available, state, start, cancel };
+  return { state, start, cancel };
 }

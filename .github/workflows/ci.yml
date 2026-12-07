@@ -27,8 +27,12 @@ jobs:
       - run: pnpm format:check
       - run: pnpm turbo run lint typecheck test build --filter=!@wealthkart/contracts
         env:
-          # Not deployed; a deployed build needs the real Reown id (ADR 0060).
+          # Every build needs these three (ADR 0063). Not deployed, so dummies: the indexer host
+          # doesn't exist (.invalid never resolves) and the VAPID key is a public key whose
+          # private half was thrown away. A deployed build gets the real values (docs/deploy.md).
           NEXT_PUBLIC_WC_PROJECT_ID: ci-build-not-deployed
+          NEXT_PUBLIC_INDEXER_URL: https://indexer.invalid
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: BHRgh162hBpIZ05CnMQUuWlfHcR778pNI9RZWY1q2Fz4BaPGJLxXtpJd3ruMXwY4knD7FazK1BVfnY9GE_SS6_s
 
   contracts:
     name: Contracts (Foundry)
@@ -84,7 +88,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @wealthkart/web build
         env:
+          # Dummies, as in the build job above (ADR 0063); Lighthouse audits public pages only.
           NEXT_PUBLIC_WC_PROJECT_ID: ci-build-not-deployed
+          NEXT_PUBLIC_INDEXER_URL: https://indexer.invalid
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: BHRgh162hBpIZ05CnMQUuWlfHcR778pNI9RZWY1q2Fz4BaPGJLxXtpJd3ruMXwY4knD7FazK1BVfnY9GE_SS6_s
       - name: Run Lighthouse against the static export
         working-directory: apps/web
         run: npx -y @lhci/cli@0.14.0 autorun

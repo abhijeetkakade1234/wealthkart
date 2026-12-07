@@ -115,7 +115,7 @@ export async function handle(
   try {
     await catchUp(db, chain, cfg, nowMs);
   } catch {
-    // RPC trouble: answer from what is already indexed; the app reads the rest itself.
+    // RPC trouble: answer from what is already indexed; the app shows it as behind (ADR 0063).
   }
 
   const to = await indexedTo(db);

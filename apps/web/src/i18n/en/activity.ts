@@ -14,8 +14,6 @@ export const activity = {
   filterLoan: "Loans",
   searchLabel: "Search by name, address or transaction",
   searchPlaceholder: "Search name, address or tx",
-  partial:
-    "This circle is older than the history we can read quickly, so only recent activity is shown. Full history arrives with the activity indexer.",
   reading: "Reading the circle's history",
   emptyNone:
     "Nothing has happened in this circle yet. Payments, new members and votes will show up here.",

@@ -2,7 +2,7 @@ import { devices, expect, test } from "@playwright/test";
 
 import { ACCOUNTS } from "./support/env";
 import { installFakeCore } from "./support/fake-core";
-import { stubWalletConnect, withoutProjectId } from "./support/phone";
+import { stubWalletConnect } from "./support/phone";
 
 /**
  * Core on your phone (ADR 0060). The E2E build has a dummy Reown project id and the relay
@@ -75,13 +75,6 @@ test.describe("sign in with Core on your phone", () => {
 
     await page.getByRole("button", { name: "Get a new code" }).click();
     await expect(page.getByTestId("phone-connect")).toHaveAttribute("data-step", "waiting");
-  });
-
-  test("S-E2E-52 a build without a project id has no phone option", async ({ page }) => {
-    await withoutProjectId(page);
-    await page.goto("/login/");
-    await expect(page.getByRole("link", { name: "Get Core wallet" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Use Core on your phone" })).toHaveCount(0);
   });
 });
 

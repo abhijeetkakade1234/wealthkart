@@ -75,10 +75,11 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      // Charts and the activity feed read history through the indexer, like production.
+      // Charts and the activity feed read history only through the indexer (ADR 0063).
       command: "node e2e/indexer.mjs",
       url: `${INDEXER_URL}/v1/health`,
-      timeout: 120_000,
+      // It builds the sdk and applies migrations while the web build runs next to it.
+      timeout: 300_000,
       reuseExistingServer: !process.env.CI,
       env: {
         INDEXER_PORT: String(INDEXER_PORT),

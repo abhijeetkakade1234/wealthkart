@@ -70,11 +70,13 @@ On `main`: the same, plus a production deploy of `apps/web` to Cloudflare Pages.
 | `abhijeet` | not deployed            | n/a                                                                                                                         |
 | your PC    | `pnpm dev:local`        | `fuji` against a local anvil (chain id 43113): the script deploys the contracts and writes `apps/web/.env.local` (ADR 0053) |
 
-`pnpm dev:local` (root) starts anvil, deploys the factory, libraries and faucet test USDT like the E2E setup, gives the anvil test wallets test USDT, writes `apps/web/.env.local` and runs `next dev`; add `--indexer` for the indexer Worker and `--fund 0x...` for your own wallet. Ctrl+C stops everything and removes the generated `.env.local`. Details in `apps/web/README.md`.
+`pnpm dev:local` (root) starts anvil, deploys the factory, libraries and faucet test USDT like the E2E setup, gives the anvil test wallets test USDT, starts the indexer Worker with a fresh VAPID pair, writes `apps/web/.env.local` (all required settings, a dummy WalletConnect id) and runs `next dev`; add `--fund 0x...` for your own wallet. Ctrl+C stops everything and removes the generated `.env.local`. Details in `apps/web/README.md`.
 
 `pnpm rehearse:fuji` (root) rehearses the Fuji deploy on a fork of Fuji with the deploy workflows' own scripts (`packages/contracts/scripts/deploy.mjs`, `workers/indexer/scripts/check-deploy-config.mjs`), the indexer, a Pages-style build and a Playwright smoke, then prints a checklist; also a manual workflow, "Rehearse Fuji deploy" (ADR 0061, `docs/deploy.md` step 0).
 
-Set the variable per environment in the Pages project (Settings, Environment variables: Production and Preview). Going live is changing Production to `mainnet` and redeploying `main`.
+**Required build settings (ADR 0063).** Every `next build` needs `NEXT_PUBLIC_INDEXER_URL` (https; plain http only for a local indexer with a local chain), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (base64url P-256 public key) and `NEXT_PUBLIC_WC_PROJECT_ID`, or it stops with a plain message (`REQUIRED_PUBLIC_ENV` in `apps/web/next.config.ts`). No exemptions: `pnpm dev:local`, the E2E config and `pnpm rehearse:fuji` fill them in, and the CI build and Lighthouse jobs pass dummies (an `.invalid` indexer host, a throwaway public key) because they reach no network. Circle history comes only from the indexer; there's no RPC fallback.
+
+Set the variables per environment in the Pages project (Settings, Environment variables: Production and Preview). Going live is changing Production to `mainnet` and redeploying `main`.
 Nightly: deep invariant runs, Fuji fork tests, dependency audit.
 Contract deploys: **manual workflow** with environment approval (Fuji / mainnet), verify on Snowtrace, write the address to `packages/contracts/deployments/<chain>.json`, sdk picks it up.
 

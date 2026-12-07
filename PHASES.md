@@ -29,6 +29,7 @@ Done:
 - Backup wallet steps show in the circle's activity feed in all three languages; the indexer's every-minute run stays inside the free tier's request limit and checks up to 200 circles a minute (ADR 0058)
 
 - Sign in with Core on your phone (ADR 0060): a QR code on computers, a direct link into the Core app on phones, through WalletConnect, loaded only when tapped
+- No optional features (ADR 0063): circle history comes only from the indexer, and every screen built from it says plainly when the indexer is down, behind or still reading a new circle; every build needs the indexer, the reminder key and the phone sign-in id
 - Hindi and Marathi (ADR 0057): every app screen, sign-in and the checklist, switchable in the header or Settings and remembered on the device; the landing page, `/start` and `/how-it-works` also at `/hi/` and `/mr/` for search engines
 
 Left:

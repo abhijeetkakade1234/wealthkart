@@ -1,6 +1,6 @@
 # 0060. Core on your phone through WalletConnect, required in deployed builds, loaded only when used
 
-- **Status:** Accepted
+- **Status:** Accepted; local-build exemption superseded by [0063](0063-indexer-required-no-rpc-history.md)
 - **Date:** 2026-12-07
 
 ## Context

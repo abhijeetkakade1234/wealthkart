@@ -40,15 +40,3 @@ export async function stubWalletConnect(page: Page) {
   );
   return calls;
 }
-
-/**
- * Serves the app's code with the dummy project id blanked out, so the page behaves like a
- * build without NEXT_PUBLIC_WC_PROJECT_ID (local dev against anvil) without a second build.
- */
-export async function withoutProjectId(page: Page) {
-  await page.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.text()).replaceAll(`"${E2E_WC_PROJECT_ID}"`, '""');
-    await route.fulfill({ response: res, body });
-  });
-}

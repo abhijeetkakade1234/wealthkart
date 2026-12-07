@@ -10,7 +10,7 @@
 - `use-asset-payment.ts`: pays the circle in its asset: AVAX with `value`; USDT balance check, approve (installments up to installment + both fees, ADR 0048), then pay, re-approving once on `TokenAllowanceTooLow`
 - `circle.ts`: factory and circle read hooks (each circle's `asset` included), `useFactoryUsdt`, per-asset portfolio totals, `parseCircleId`, page sizes, `NEXT_PUBLIC_FACTORY_OVERRIDE` for local chains
 - `analytics.ts`: pure chart and heatmap shaping from circle events (ADR 0034)
-- `events.ts`: reads a circle's events from the chain in block chunks (`useCircleEvents`)
+- `events.ts`: a circle's events from the indexer only, no RPC fallback (`useCircleEvents`, ADR 0063): paging, bigint revival, `known: false` as catching up, lag behind the tip, `historyState` / `historySavedAt` for the widget states, 5 s polling while catching up
 - `gov-hooks.ts`: exits, guardian and governance reads (`useCircleGov`, `useProposals`, `useMemberOptions`)
 - `governance.ts`: pure mirrors of Governance and Exits (proposal outcome, tally text, exit phase, waiver months)
 - `loans.ts`: pure LoanBook mirrors: limits, interest preview (rules engine), tenor timeline, defaultable, repay checks, loans from events, list filters, chart shaping

@@ -10,8 +10,6 @@ export const analytics = {
 
   // Overview wrapper
   loadingHistory: "Loading circle history",
-  partialHistory:
-    "This circle is older than the history we can read quickly, so the charts show recent months only. Full history arrives with the activity indexer.",
   noPayments: "No payments yet. The charts fill in after the first installment.",
   summary_one: "{count} payment so far · {late} paid late · {fees} in late fees shared by everyone",
   summary_other:

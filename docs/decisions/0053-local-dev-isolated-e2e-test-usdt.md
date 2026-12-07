@@ -1,6 +1,6 @@
 # 0053. Local dev in one command, E2E on any ports, and a test USDT button
 
-- **Status:** Accepted
+- **Status:** Accepted; the opt-in `--indexer` flag superseded by [0063](0063-indexer-required-no-rpc-history.md) (the indexer always runs)
 - **Date:** 2026-11-16
 
 ## Context

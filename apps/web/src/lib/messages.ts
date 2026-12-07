@@ -192,6 +192,8 @@ export const messages = {
     return tn("msg.staleHours", Math.round(minutesAgo / 60));
   },
   loadFailed: () => t("msg.loadFailed"),
+  historyUnavailable: () => t("msg.historyUnavailable"),
+  historyCatchingUp: () => t("msg.historyCatchingUp"),
   txFailed: () => t("msg.txFailed"),
 
   // Access cards
