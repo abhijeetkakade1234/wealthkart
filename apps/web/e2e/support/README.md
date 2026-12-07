@@ -9,6 +9,7 @@
 - `local-chain.cjs`: plain-JS deploy shared with `pnpm dev:local`: Foundry binaries, Multicall3, factory + libraries + MockUSDT, test funding
 - `ports.mjs`: free-port finder
 - `fake-core.ts`: test wallet that announces itself as Core and forwards to anvil
+- `phone.ts`: Core on your phone (ADR 0060): the dummy project id the E2E build uses, a stub of WalletConnect's relay WebSocket so tests never reach the real relay, and `withoutProjectId` to see the page as a build without the id
 - `chain.ts`: JSON-RPC, time travel, snapshots
 - `global-setup.ts`: runs `local-chain.cjs` on the E2E anvil: Multicall3, the factory, the libraries it links (ADR 0031) and the faucet MockUSDT it takes as its USDT (ADR 0046)
 - `vault.ts`: wallet-in-a-browser, circle creation and setup writes
