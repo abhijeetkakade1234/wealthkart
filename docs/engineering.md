@@ -88,6 +88,7 @@ Contract deploys: **manual workflow** with environment approval (Fuji / mainnet)
 
 - `.env.example` documents every variable; real values live in GitHub Actions secrets / Cloudflare env only
 - Reminders (ADR 0052): the VAPID private key is a Worker secret only (`wrangler secret put VAPID_PRIVATE_KEY`, plus `--env mainnet` with its own pair); the public key goes in `workers/indexer/wrangler.toml` and the Pages variable `NEXT_PUBLIC_VAPID_PUBLIC_KEY`. Make a pair with `pnpm --filter @wealthkart/indexer vapid:keys`
+- Required build settings (ADR 0060): `next build` for Fuji or mainnet stops if a variable in `REQUIRED_PUBLIC_ENV` (`apps/web/next.config.ts`) is missing; today that is `NEXT_PUBLIC_WC_PROJECT_ID` (public Reown project id, locked to our domains by its allowlist). Builds against a local anvil are exempt; CI's non-deployed builds use a dummy id
 - Deployer keys are never on a laptop for mainnet: hardware wallet or multisig (Safe)
 - Guardian (pause only, limited per ADR 0020) = founder multisig (Safe); no one holds upgrade or fund-moving powers
 
