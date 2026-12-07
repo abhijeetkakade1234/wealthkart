@@ -1,12 +1,21 @@
 "use client";
 
 import { circleVaultAbi, shortAddress } from "@wealthkart/sdk";
-import { BadgeCheck, Gavel, PauseCircle, ThumbsDown, ThumbsUp, TriangleAlert } from "lucide-react";
+import {
+  BadgeCheck,
+  Gavel,
+  LifeBuoy,
+  PauseCircle,
+  ThumbsDown,
+  ThumbsUp,
+  TriangleAlert,
+} from "lucide-react";
 import type { Address } from "viem";
 
 import { Deadline } from "@/components/app/deadline";
 import { Avatar } from "@/components/art";
 import { Button, TxTracker } from "@/components/kit";
+import { rich, useT } from "@/i18n/react";
 import type { JoinRequestView } from "@/lib/circle";
 import {
   invitedTooMany,
@@ -18,12 +27,13 @@ import {
 import { notify } from "@/lib/toast";
 import { useTx } from "@/lib/use-tx";
 import { useBufferedWriteContract } from "@/lib/use-buffered-write";
+import "@/i18n/en/membership";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 /**
- * One open request: who, who vouched (join) or proposed (dormant), the tally, the deadline,
- * and what you can do.
+ * One open request: who, who vouched (join), proposed (dormant) or asks as their backup wallet
+ * (claim, ADR 0056), the tally, the deadline, and what you can do.
  */
 export function RequestCard({
   circle,
@@ -41,12 +51,17 @@ export function RequestCard({
   chainNow: number;
   onChanged: () => void;
 }) {
+  const { t } = useT();
   const writeContractAsync = useBufferedWriteContract();
   const voteTx = useTx();
   const finalizeTx = useTx();
   const dormant = r.kind === "dormant";
+  const claim = r.kind === "claim";
+  /** About an existing member (dormant vote or backup-wallet claim), not a newcomer. */
+  const aboutMember = dormant || claim;
   const tally = { eligible: r.eligible, yes: r.yes, no: r.no, quorumPct, kind: r.kind };
-  const who = (dormant ? r.accountName : r.displayName) || shortAddress(r.account);
+  const who = (aboutMember ? r.accountName : r.displayName) || shortAddress(r.account);
+  const nominee = r.inviterName || shortAddress(r.invitedBy);
   const ended = chainNow > r.deadline;
   const outcome = voteOutcome(tally, ended);
   const voting = voteTx.status === "confirm" || voteTx.status === "sending";
@@ -63,7 +78,7 @@ export function RequestCard({
       }),
     );
     if (receipt) {
-      notify.success(support ? "Vote counted: yes." : "Vote counted: no.");
+      notify.success(support ? t("membership.votedYes") : t("membership.votedNo"));
       onChanged();
     }
   }
@@ -80,41 +95,57 @@ export function RequestCard({
     if (receipt) {
       notify.success(
         outcome === "expired"
-          ? `Settled: voting time ran out before enough members voted on ${who}.`
-          : dormant
+          ? t("membership.toastExpired", { who })
+          : claim
             ? outcome === "approved"
-              ? `${who} is now dormant. Their payments are paused and their savings stay theirs.`
-              : `Settled: the circle chose not to pause ${who}'s payments.`
-            : outcome === "approved"
-              ? `${who} is now a member.`
-              : `Settled: the members didn't vote ${who} in.`,
+              ? t("membership.toastClaimApproved", { who })
+              : t("membership.toastClaimRejected", { who })
+            : dormant
+              ? outcome === "approved"
+                ? t("membership.toastDormantApproved", { who })
+                : t("membership.toastDormantRejected", { who })
+              : outcome === "approved"
+                ? t("membership.toastJoinApproved", { who })
+                : t("membership.toastJoinRejected", { who }),
       );
       onChanged();
     }
   }
 
   const why = r.hasVoted
-    ? "You've voted on this one."
+    ? t("membership.whyVoted")
     : ended
-      ? "Voting time is over."
-      : dormant
-        ? "You can't vote on this one: the member it's about can't vote, and only members who were in the circle before it started, and are at most one month behind, can."
-        : "You can't vote on this one: only members who joined before the request, and are at most one month behind, can vote.";
+      ? t("membership.whyOver")
+      : claim
+        ? t("membership.whyClaim")
+        : dormant
+          ? t("membership.whyDormant")
+          : t("membership.whyJoin");
 
   return (
     <article
       className="grid gap-6 rounded-[14px] border border-border bg-card p-[26px] sm:p-8"
-      aria-label={dormant ? `Dormant vote about ${who}` : `Join request from ${who}`}
+      aria-label={
+        claim
+          ? t("membership.ariaClaim", { who })
+          : dormant
+            ? t("membership.ariaDormant", { who })
+            : t("membership.ariaJoin", { who })
+      }
     >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <Avatar address={r.account} size={44} />
           <div className="grid gap-1">
             <span className="text-[12px] uppercase tracking-[0.12em] text-muted-foreground">
-              {dormant ? "Pause payments" : "Wants to join"}
+              {claim
+                ? t("membership.kindClaim")
+                : dormant
+                  ? t("membership.pausePayments")
+                  : t("membership.kindJoin")}
             </span>
             <h3 className="font-display text-[26px] leading-none tracking-tight">
-              {(dormant ? r.accountName : r.displayName) || "No name"}
+              {(aboutMember ? r.accountName : r.displayName) || t("membership.noName")}
             </h3>
             <span className="font-mono text-[12px] text-muted-foreground">
               {shortAddress(r.account)}
@@ -125,7 +156,16 @@ export function RequestCard({
       </header>
 
       <div className="grid gap-2 text-[13.5px]">
-        {dormant ? (
+        {claim ? (
+          <p className="flex items-start gap-2 text-muted-foreground">
+            <LifeBuoy className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={1.5} aria-hidden />
+            <span>
+              {rich(t("membership.claimBody", { nominee, who }), {
+                b: (c) => <strong className="font-semibold text-foreground">{c}</strong>,
+              })}
+            </span>
+          </p>
+        ) : dormant ? (
           <p className="flex flex-wrap items-start gap-2 text-muted-foreground">
             <PauseCircle
               className="mt-0.5 size-4 shrink-0 text-brand"
@@ -133,46 +173,44 @@ export function RequestCard({
               aria-hidden
             />
             <span>
-              <strong className="font-semibold text-foreground">
-                {r.inviterName || shortAddress(r.invitedBy)}
-              </strong>{" "}
-              asks the circle to mark them dormant, maybe because they lost their wallet. Their
-              monthly payments and late fees stop. Their savings stay theirs, and paying again
-              brings them back.
+              {rich(
+                t("membership.dormantVoteBody", {
+                  name: r.inviterName || shortAddress(r.invitedBy),
+                }),
+                { b: (c) => <strong className="font-semibold text-foreground">{c}</strong> },
+              )}
             </span>
           </p>
         ) : hasInviter ? (
           <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
-            Says they were invited by{" "}
-            <strong className="font-semibold text-foreground">
-              {r.inviterName || shortAddress(r.invitedBy)}
-            </strong>
+            {rich(t("membership.invitedBy", { name: r.inviterName || shortAddress(r.invitedBy) }), {
+              b: (c) => <strong className="font-semibold text-foreground">{c}</strong>,
+            })}
             {r.inviterConfirmed ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-good-soft px-2.5 py-0.5 text-[12px] text-good">
                 <BadgeCheck className="size-3.5" strokeWidth={1.5} aria-hidden />
-                Confirmed
+                {t("membership.confirmed")}
               </span>
             ) : (
               <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[12px]">
-                Not confirmed yet
+                {t("membership.notConfirmed")}
               </span>
             )}
           </p>
         ) : null}
-        {!dormant && hasInviter && (
+        {!aboutMember && hasInviter && (
           <p className="text-muted-foreground" data-testid="inviter-stats">
             {inviterStats(r.inviterOpen, r.inviterAdmitted)}
           </p>
         )}
-        {!dormant && hasInviter && invitedTooMany(r.inviterAdmitted, memberCount) && (
+        {!aboutMember && hasInviter && invitedTooMany(r.inviterAdmitted, memberCount) && (
           <p className="flex items-start gap-2 text-warn">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
-            This member has brought in more than a third of the circle. Make sure each newcomer is
-            someone the group knows.
+            {t("membership.tooManyInvited")}
           </p>
         )}
-        {!dormant && !hasInviter && (
-          <p className="text-muted-foreground">No inviter named. Make sure someone knows them.</p>
+        {!aboutMember && !hasInviter && (
+          <p className="text-muted-foreground">{t("membership.noInviter")}</p>
         )}
         <p className="tabular" data-testid="tally">
           {tallyLine(tally)}
@@ -185,11 +223,11 @@ export function RequestCard({
           <div>
             <Button
               icon={Gavel}
-              workingLabel="Settling…"
+              workingLabel={t("membership.settling")}
               state={finalizing ? "working" : undefined}
               onClick={finalize}
             >
-              Settle the vote
+              {t("membership.settle")}
             </Button>
           </div>
         </div>
@@ -197,20 +235,20 @@ export function RequestCard({
         <div className="flex flex-wrap gap-3">
           <Button
             icon={ThumbsUp}
-            workingLabel="Voting…"
+            workingLabel={t("membership.voting")}
             state={voting ? "working" : undefined}
             onClick={() => vote(true)}
           >
-            Vote yes
+            {t("membership.voteYes")}
           </Button>
           <Button
             variant="secondary"
             icon={ThumbsDown}
-            workingLabel="Voting…"
+            workingLabel={t("membership.voting")}
             state={voting ? "working" : undefined}
             onClick={() => vote(false)}
           >
-            Vote no
+            {t("membership.voteNo")}
           </Button>
         </div>
       ) : (

@@ -4,18 +4,20 @@ Decision: [ADR 0024](decisions/0024-seo-geo-llms-txt.md). The app is a static ex
 
 ## 1. What's public vs private
 
-| Route           | Indexed | Notes                                                                   |
-| --------------- | ------- | ----------------------------------------------------------------------- |
-| `/`             | yes     | Landing (ADR 0049); copy in `content/landing.ts`, also in llms-full.txt |
-| `/how-it-works` | yes     | Create circle → contribute AVAX → borrow by vote → exit; `HowTo` schema |
-| `/faq`          | yes     | Real questions people ask; `FAQPage` schema                             |
-| `/rules`        | yes     | Every circle setting with defaults and bounds (from ADR 0022)           |
-| `/security`     | yes     | Immutable contracts, audits, addresses, bug bounty, what we never store |
-| `/privacy`      | yes     | Privacy policy (ADR 0055); footer only, no page JSON-LD                 |
-| `/terms`        | yes     | Terms of use (ADR 0055); footer only, no page JSON-LD                   |
-| `/risks`        | yes     | Risk disclosure (ADR 0055); footer only, no page JSON-LD                |
-| `/blog/*`       | yes     | Later (Phase 4)                                                         |
-| `/app/*`        | **no**  | `noindex`, disallowed in robots, excluded from sitemap                  |
+| Route           | Indexed | Notes                                                                     |
+| --------------- | ------- | ------------------------------------------------------------------------- |
+| `/`             | yes     | Landing (ADR 0049); copy in `content/landing.ts`, also in llms-full.txt   |
+| `/how-it-works` | yes     | Create circle → contribute AVAX → borrow by vote → exit; `HowTo` schema   |
+| `/faq`          | yes     | Real questions people ask; `FAQPage` schema                               |
+| `/rules`        | yes     | Every circle setting with defaults and bounds (from ADR 0022)             |
+| `/security`     | yes     | Immutable contracts, audits, addresses, bug bounty, what we never store   |
+| `/start`        | yes     | Onboarding for crypto beginners (ADR 0054); `HowTo` schema; network-aware |
+| `/privacy`      | yes     | Privacy policy (ADR 0055); footer only, no page JSON-LD                   |
+| `/terms`        | yes     | Terms of use (ADR 0055); footer only, no page JSON-LD                     |
+| `/risks`        | yes     | Risk disclosure (ADR 0055); footer only, no page JSON-LD                  |
+| `/hi/`, `/mr/`  | yes     | Landing, `/start` and `/how-it-works` in Hindi and Marathi (ADR 0057)     |
+| `/blog/*`       | yes     | Later (Phase 4)                                                           |
+| `/app/*`        | **no**  | `noindex`, disallowed in robots, excluded from sitemap                    |
 
 ## 2. SEO checklist (per public page)
 
@@ -26,11 +28,20 @@ Decision: [ADR 0024](decisions/0024-seo-geo-llms-txt.md). The app is a static ex
 - `manifest.webmanifest` (PWA) with name, icons, theme colour
 - Performance budget in CI (Lighthouse on public pages): LCP < 2.5 s, CLS < 0.1, INP < 200 ms, JS on public pages kept small (wallet code loads only under `/app`)
 
+### Hindi and Marathi pages (ADR 0057)
+
+- Static routes `/hi/`, `/hi/start/`, `/hi/how-it-works/` and the same under `/mr/` (`src/app/[lang]/`, `generateStaticParams` with `dynamicParams = false`). Copy: `src/content/hi/`, `src/content/mr/` (same types and section ids as English, checked in `public-i18n.test.ts`); header, footer and small labels: the `site` namespace in `src/i18n/`.
+- Each of the three pages and its English twin carries `alternates.canonical` to itself and `alternates.languages` = `en`, `hi`, `mr`, `x-default` (English), so every version links every other with `hreflang`. Open Graph `locale` is `hi_IN` / `mr_IN`.
+- The sitemap lists the six localized URLs, and each localized page and its English twin get `<xhtml:link rel="alternate" hreflang>` entries.
+- `<html lang>`: the root layout can't see the URL in a static export, so `scripts/localize-html.mjs` (run by `pnpm build` after `next build`) sets `lang="hi"` / `lang="mr"` in `out/hi/**` and `out/mr/**`; `LocaleEffects` keeps it right on client navigation and remembers the language so "Open app" opens in it.
+- FAQ, rules, security and the legal pages stay English. Localized pages link to them with `hrefLang="en"`, and the localized footer says the English legal text is the one that counts. `llms.txt`, `.md` twins and OG images stay English; JSON-LD on the localized `/start` and `/how-it-works` is in their language.
+- The footer's language row links each language to the same page when it exists, else to that language's home.
+
 ## 3. GEO (answer engines)
 
 - Write each section as a **question heading plus a direct 1–3 sentence answer**, then detail. Answer engines quote these blocks.
 - Include **concrete, checkable facts**: default rules (1%/month, 20% reserve, 30-day notice), chain (Avalanche C-Chain), contract addresses with Snowtrace links, audit report link, "we store no personal data".
-- **JSON-LD:** `Organization` + `WebSite` (site-wide), `SoftwareApplication` (home), `HowTo` (how-it-works), `FAQPage` (faq), `TechArticle` (rules, security). Legal pages (privacy, terms, risks) carry no page-level JSON-LD (ADR 0055).
+- **JSON-LD:** `Organization` + `WebSite` (site-wide), `SoftwareApplication` (home), `HowTo` (how-it-works, start), `FAQPage` (faq), `TechArticle` (rules, security). Legal pages (privacy, terms, risks) carry no page-level JSON-LD (ADR 0055).
 - Keep headings and URLs stable; update dates shown on pages.
 - Target questions, e.g.: "How do friends pool money and lend to each other safely?", "What is a savings circle on Avalanche?", "How does WealthKart decide loans?", "What happens if a member stops paying?", "Can WealthKart access our funds?", "What if I lose my wallet?"
 
@@ -88,4 +99,5 @@ Sitemap: https://<domain>/sitemap.xml
 - Never promise returns or show "earn X%" as marketing (ADR 0005). Showing a circle's own historical numbers inside the app is fine.
 - Legal pages follow the same rule, even in a denial: write "nobody promises that you will get back more than you put in", not "no returns" (S-LEGAL-02).
 - Say "private circles of friends", never "invest with us".
+- The same holds in Hindi and Marathi: `public-i18n.test.ts` (S-I18N-11) bans words like रिटर्न, मुनाफ़ा, कमाई, गारंटीड (hi) and परतावा, नफा, हमखास, खात्रीशीर (mr) in the localized public copy.
 - Plain language; write for someone who has never used crypto.

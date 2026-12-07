@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
-import { CHAIN_ID as LOCAL_CHAIN_ID, FACTORY_ADDRESS as LOCAL_FACTORY } from "./local-chain.mjs";
+import { CHAIN_ID as LOCAL_CHAIN_ID, FACTORY_ADDRESS as LOCAL_FACTORY } from "./local-chain.cjs";
 
 /**
  * Ports (ADR 0053). Each comes from its env var, else the fixed default. With `E2E_PORTS=auto`
@@ -60,10 +60,16 @@ export const ACCOUNTS = {
   erin: "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
   /** Only the faucet test uses him: no circles and no test USDT on a fresh chain. */
   frank: "0x976EA74026E726554dB657fA54763abd0C3a0aa9",
+  /** Only the reminder tests use her (anvil account 7), so her circle list stays short. */
+  fay: "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955",
+  /** Only the backup wallet tests use her: anvil account 8, an outsider named as a member's nominee. */
+  gina: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f",
+  /** Only the language tests use him: anvil account 9, never in a circle, so his home is empty. */
+  hari: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720",
 } as const;
 
 /**
  * The deployer's first contract (nonce 0): CircleFactory. Linked libraries are deployed after it
- * at predicted addresses (local-chain.mjs), so this address never moves.
+ * at predicted addresses (local-chain.cjs), so this address never moves.
  */
 export const FACTORY_ADDRESS = LOCAL_FACTORY;

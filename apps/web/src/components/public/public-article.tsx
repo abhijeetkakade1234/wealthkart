@@ -1,21 +1,67 @@
-import { FileText } from "lucide-react";
+import { ArrowUpRight, FileText, ShieldAlert } from "lucide-react";
 
 import type { Block, PublicPage } from "@/content/pages";
+import type { Locale } from "@/i18n/config";
+import { formatDate as formatIntlDate } from "@/i18n/runtime";
+import { serverT } from "@/i18n/server";
 import { pageLd } from "@/lib/seo/json-ld";
 
 import { JsonLd } from "./json-ld";
+import "@/i18n/en/site";
 
-function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+/** "14 November 2026" in English; Hindi and Marathi use their own month names (ADR 0057). */
+export function formatDate(iso: string, locale: Locale = "en") {
+  return formatIntlDate(
+    new Date(`${iso}T00:00:00Z`),
+    { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" },
+    locale,
+  );
 }
 
-function BlockView({ block }: { block: Block }) {
+export function BlockView({ block }: { block: Block }) {
   switch (block.kind) {
+    case "warn":
+      return (
+        <div
+          role="note"
+          className="flex gap-4 rounded-[14px] border border-warn/30 bg-warn-soft px-6 py-6"
+        >
+          <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warn" strokeWidth={1.5} aria-hidden />
+          <div>
+            <p className="text-[16px] font-semibold text-foreground">{block.title}</p>
+            <p className="mt-2 text-[15.5px] leading-[1.7] text-foreground/80">{block.text}</p>
+          </div>
+        </div>
+      );
+    case "links":
+      return (
+        <ul className="flex flex-col gap-3">
+          {block.items.map((l) => {
+            const external = !l.href.startsWith("/");
+            return (
+              <li key={l.href}>
+                <a
+                  href={l.href}
+                  {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="group inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15.5px]"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium text-brand underline-offset-4 group-hover:underline">
+                    {l.label}
+                    <ArrowUpRight
+                      className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                  </span>
+                  {l.note ? (
+                    <span className="text-[14px] text-muted-foreground">{l.note}</span>
+                  ) : null}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      );
     case "p":
       return <p className="text-[16px] leading-[1.75] text-muted-foreground">{block.text}</p>;
     case "list":
@@ -46,23 +92,6 @@ function BlockView({ block }: { block: Block }) {
             </li>
           ))}
         </ol>
-      );
-    case "links":
-      return (
-        <ul className="flex flex-col gap-3 text-[16px] leading-[1.7]">
-          {block.items.map((l) => (
-            <li key={l.href}>
-              <a
-                href={l.href}
-                target="_blank"
-                rel="noreferrer"
-                className="text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand"
-              >
-                {l.label}
-              </a>
-            </li>
-          ))}
-        </ul>
       );
     case "table":
       return (
@@ -106,7 +135,8 @@ function BlockView({ block }: { block: Block }) {
  * question-style h2s with a direct answer first (GEO, docs/seo.md §3), JSON-LD when the page
  * has a schema, a quiet draft note on legal pages (ADR 0055), and wide margins (ADR 0025).
  */
-export function PublicArticle({ page }: { page: PublicPage }) {
+export function PublicArticle({ page, locale = "en" }: { page: PublicPage; locale?: Locale }) {
+  const t = serverT(locale);
   return (
     <main className="mx-auto max-w-[1180px] px-4 sm:px-10">
       {page.schema && <JsonLd data={pageLd(page)} />}
@@ -116,7 +146,9 @@ export function PublicArticle({ page }: { page: PublicPage }) {
           {page.h1}
         </h1>
         <p className="mt-7 text-[17.5px] leading-relaxed text-muted-foreground">{page.intro}</p>
-        <p className="mt-6 text-[13px] text-muted-foreground">Updated {formatDate(page.updated)}</p>
+        <p className="mt-6 text-[13px] text-muted-foreground">
+          {t("site.updated", { date: formatDate(page.updated, locale) })}
+        </p>
         {page.draftNote && (
           <p
             role="note"
