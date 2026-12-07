@@ -154,6 +154,7 @@ How to use this file:
 - [x] Onboarding guide `/start` (install Core, back up phrase, get AVAX) + first-run checklist (ADR 0054)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
 - [x] Dev tools: `pnpm dev:local` (anvil + contracts + app on a PC) and configurable / free E2E ports (`pnpm e2e:isolated`) (ADR 0053)
+- [x] Fuji deploy rehearsal: `pnpm rehearse:fuji` forks Fuji, runs the workflows' own deploy script and `wrangler.toml` check (now shared scripts, and the check also refuses `FROM_BLOCK = 0`), starts the indexer from a filled copy, builds like Pages, runs a Playwright smoke (S-REH-01..08) and prints a checklist; `--no-fork` offline; manual "Rehearse Fuji deploy" workflow (ADR 0061, docs/deploy.md step 0)
 - [x] Nominee (backup) wallet built (ADR 0016, 0056): `setNominee`, claim vote at 66%, notice of at least 30 days, payout through the exit queue to the nominee, any member action ends a claim; Backup wallet card, "You are the backup wallet for ...", claim cards on Votes, cancel alert; checklist reads `nomineeOf`; S-NOM-01..16, I-14, S-E2E-50/51; self-review in `docs/redteam/2026-11-16-nominee-review.md`
 - [x] Backup wallet events in the activity feed (en/hi/mr) and covered in the indexer; monitor reads batched with Multicall3 (200 circles = 4 requests, failing circle reported); one 45-subrequest budget per cron run across catch-up, monitor, webhook and reminders (ADR 0058); S-IDX-08..10, S-ACT-06, S-E2E-50 checks the feed
 

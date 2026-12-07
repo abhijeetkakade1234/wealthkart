@@ -4,6 +4,28 @@ Step-by-step for the owner: contracts, then the indexer, then the web app, then 
 
 Secrets go only into GitHub environments, Cloudflare variables or `wrangler secret`. Never commit a private key, API token or `.env.local`.
 
+## Step 0: rehearse on your PC
+
+Before touching Fuji, run the whole deploy once on your PC against a copy of Fuji (ADR 0061). It needs Foundry, Node 22, pnpm and Playwright's Chromium (`pnpm --filter @wealthkart/web exec playwright install chromium`), but no secrets, no AVAX and no Cloudflare account. From the repo root:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm rehearse:fuji              # anvil forks Fuji over the public RPC
+pnpm rehearse:fuji --no-fork    # offline: a plain local chain instead of a Fuji copy
+```
+
+It picks free ports and does what steps 2 to 7 below do:
+
+- **Step 2:** runs the same deploy script the workflow runs (`packages/contracts/scripts/deploy.mjs`, without `--verify`) with a public anvil test key, then checks that the deployment JSON has `circleFactory`, `usdt` and `fromBlock`, that every deploy transaction fits in a Fuji block, and that `fromBlock` is at or before the deploy. The JSON goes to a temp folder; `packages/sdk/src/deployments/43113.json` is never touched.
+- **Steps 3 and 5:** runs the workflow's settings check (`workers/indexer/scripts/check-deploy-config.mjs`) on the committed `wrangler.toml`, which must refuse it, and on a temp copy filled with the new factory, `fromBlock` and a local D1 id, which must pass. Then it applies the D1 migrations, starts the indexer Worker from that copy and triggers its cron.
+- **Step 4:** makes a fresh VAPID pair. The public key goes into the copy and the build, the private key into the Worker's local secrets.
+- **Step 6:** builds the site with the Pages variables (`NEXT_PUBLIC_NETWORK=fuji`, the indexer URL, the VAPID key, a dummy WalletConnect id) and serves `apps/web/out`.
+- **Step 7:** a Playwright run (S-REH-01 to 08): sign in, an AVAX circle, a second wallet accepts, everyone pays, a loan voted through and paid out, a member asks to leave, a USDT circle with **Get test USDT** and a USDT payment, the activity feed filled by the indexer, reminders offered.
+
+At the end it prints a PASS/FAIL list in the order of this page and stops everything; Ctrl+C at any point does the same. Nothing in the repo changes. If a line fails, fix it before the real deploy. Step 1 (GitHub secrets), Snowtrace verification and the Cloudflare login can't be rehearsed.
+
+The same rehearsal runs on GitHub too: **Actions → Rehearse Fuji deploy → Run workflow** (fork mode, no secrets).
+
 ## 0. Before you start
 
 - A fresh wallet used only for deploying. Its private key will sit in a GitHub secret, so don't reuse a wallet that holds real money.
@@ -24,7 +46,7 @@ Secrets go only into GitHub environments, Cloudflare variables or `wrangler secr
 ## 2. Deploy the contracts
 
 1. **Actions → Deploy contracts → Run workflow**. Pick the branch (`dev`), network `fuji`, leave `confirm_mainnet` empty.
-2. The workflow runs the full contract tests, then deploys the libraries, the factory and the faucet test USDT, and verifies them on Snowtrace.
+2. The workflow runs the full contract tests, then deploys the libraries, the factory and the faucet test USDT (`packages/contracts/scripts/deploy.mjs`), verifies them on Snowtrace and checks the deployment JSON.
 3. Open the run summary. It shows the JSON for `packages/sdk/src/deployments/43113.json`: `circleFactory`, `usdt` and `fromBlock`. The same file is attached to the run as an artifact.
 4. Copy that JSON into `packages/sdk/src/deployments/43113.json` on `abhijeet`, commit (`chore: fuji deployment addresses`) and push.
 
@@ -62,7 +84,7 @@ Commit the `wrangler.toml` changes (`chore: fuji indexer settings`), push, and m
 ## 5. Deploy the indexer
 
 1. **Actions → Deploy indexer → Run workflow**, same branch, network `fuji`.
-2. The workflow refuses to run while `database_id` or `FACTORY` are still placeholders. It applies the D1 migrations, then deploys the Worker.
+2. The workflow refuses to run while `database_id`, `FACTORY` or `FROM_BLOCK` are still placeholders (`workers/indexer/scripts/check-deploy-config.mjs`; run it yourself with `node workers/indexer/scripts/check-deploy-config.mjs --network fuji`). It applies the D1 migrations, then deploys the Worker.
 3. Copy the Worker URL from the log (like `https://wealthkart-indexer.<your-subdomain>.workers.dev`).
 
 Check: open `<worker URL>/v1/health` in a browser. It shows `chainId` 43113, and `indexedTo` should climb toward the current Fuji block within a few minutes. `push` is `true` once the reminder keys are set.

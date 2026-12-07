@@ -267,6 +267,11 @@ Known gaps:
 - S-USDT-10 Tether turns on a 0.01% fee (RT-USDT-02, ADR 0050) → `contribute`, `payInterest` and `repay` succeed and count as paid in full; `TokenFeeAbsorbed` emitted; `totalAssets` short by exactly the fee; for a repayment `loansOutstanding` drops by the full amount; I-12u holds. S-USDT-10b: exactly 1% is absorbed, 2% reverts `TokenAmountMismatch`
 - S-USDT-11 "Get test USDT" shows only when the build isn't mainnet, it targets chain 43113, the factory has a USDT and that token answers `MINT_CAP()` > 0; one tap asks for 1,000 USDT or the cap if lower (ADR 0053)
 - S-DEPLOY-01 `DeployFactory.s.sol` on chain 43114 (RT-USDT-06, ADR 0050) → reverts without `CONFIRM_MAINNET=yes`, with a USDT other than C-Chain USDt, or with the mock token
+- S-DEPLOY-02 The indexer deploy check (`workers/indexer/scripts/check-deploy-config.mjs`, run by the workflow and the rehearsal, ADR 0061) refuses the committed `wrangler.toml` for fuji and mainnet, naming `database_id`, `FACTORY` and `FROM_BLOCK`
+- S-DEPLOY-03 Filling the fuji section as docs/deploy.md step 3 says passes the check; mainnet stays refused; nothing else in the file changes
+- S-DEPLOY-04 `FROM_BLOCK = "0"` is refused even when the database id and factory are filled
+- S-DEPLOY-05 The mainnet section is read only up to `[env.e2e]`, so the e2e section's values never count
+- S-DEPLOY-06 A malformed factory address and an unknown network are refused
 
 ### Analytics and activity (S-ACT)
 
@@ -485,6 +490,22 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. The activity page, searched by the backup wallet's address, shows naming, the claim, the pass and the payout in plain words (read through the indexer, ADR 0058). A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
 - S-E2E-51 A dormant member who is fine sees "Someone asked for your share", can't change the backup wallet while it runs, cancels the claim, and is no longer dormant
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
+
+### Fuji deploy rehearsal (S-REH, ADR 0061)
+
+`pnpm rehearse:fuji`: anvil forks Fuji, the workflow's deploy script and indexer settings check run, the indexer starts from a filled copy of `wrangler.toml`, and the site is built like Pages. Then `apps/web/e2e/rehearsal.e2e.ts` runs (not part of `pnpm e2e`).
+
+- S-REH-01 The Fuji build signs in with Core; no wrong-network message or switch button; the indexer reports chain 43113
+- S-REH-02 An AVAX circle is created on the forge-deployed factory; a second wallet opens the circle link and accepts its founder invite; the circle shows 3 members
+- S-REH-03 Next month each member pays the installment (one from the Pay page)
+- S-REH-04 A 0.5 AVAX loan request is voted yes from two other wallets on the Votes page; exactly 0.5 AVAX reaches the borrower and the loan panel shows it
+- S-REH-05 A member asks to leave and sees the notice period
+- S-REH-06 A USDT circle on the deploy's faucet token: **Get test USDT** adds 1,000 test USDT and the member pays exactly 50.00 USDT (approve, then pay)
+- S-REH-07 The indexer, started at `FROM_BLOCK` with `CONFIRMATIONS = 1`, catches up to the tip; it knows the circle; the activity feed lists 3 joins, 3 on-time payments and the loan with testnet Snowtrace links
+- S-REH-08 `/v1/health` says push is on and the circle page offers "Turn on reminders" (the VAPID key reached the build)
+- S-REH-20 The deployment JSON check needs a non-zero factory, a numeric `fromBlock` above 0, the faucet USDT on Fuji and C-Chain USDt or none on mainnet
+- S-REH-21 The temp `wrangler.toml` keeps the filled values, points `main` and `migrations_dir` at the real Worker and sets only the top section's VAPID public key
+- S-REH-22 Playwright's JSON report becomes one checklist line per smoke test, with the error and locator when it failed
 
 ## Gates in CI
 
