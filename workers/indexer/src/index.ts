@@ -1,12 +1,11 @@
 import { handle } from "./api";
+import { Budget } from "./budget";
 import { viemMonitor, viemReader } from "./chain";
-import { type Config, indexStep } from "./indexer";
-import { checkCircles, notify } from "./monitor";
+import { cronRun } from "./cron";
+import type { Config } from "./indexer";
 import type { PushConfig } from "./push/api";
 import { viemCircleRegistry, viemMembership, viemReminderReader } from "./push/reader";
 import type { Vapid } from "./push/send";
-import { reminderStep } from "./push/step";
-import { isFull } from "./store";
 import type { Db } from "./store";
 
 /**
@@ -37,9 +36,6 @@ export interface Env {
   /** E2E only: extra push endpoint prefixes (a local fake push service). Never set in production. */
   PUSH_EXTRA_ORIGINS?: string;
 }
-
-/** Chunks one cron run may index (each is one factory + one circle getLogs per 100 circles). */
-const CRON_CHUNKS = 50;
 
 function config(env: Env): Config {
   return {
@@ -95,35 +91,31 @@ export default {
   },
 
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    const db = env.DB as unknown as Db;
-    try {
-      await indexAndMonitor(env, db);
-    } finally {
-      // Reminders run even when indexing hit an RPC error, and never break it (ADR 0052).
-      const vapid = vapidOf(env);
-      if (vapid) {
-        await reminderStep(db, viemReminderReader(env.RPC_URL), vapid, Date.now()).catch(
-          () => undefined,
-        );
-      }
-    }
+    // One budget for the whole run (ADR 0058): every outgoing request goes through `fetcher`.
+    const budget = new Budget();
+    const fetcher = budget.wrap();
+    const cfg = config(env);
+    const vapid = vapidOf(env);
+    const report = await cronRun({
+      db: env.DB as unknown as Db,
+      cfg,
+      chain: viemReader(env.RPC_URL, cfg.factory, fetcher),
+      monitor: viemMonitor(env.RPC_URL, fetcher),
+      budget,
+      nowMs: Date.now(),
+      fetcher,
+      webhook: env.ALERT_WEBHOOK_URL,
+      push: vapid ? { reader: viemReminderReader(env.RPC_URL, fetcher), vapid } : undefined,
+    });
+    console.log(
+      JSON.stringify({
+        cron: "done",
+        subrequests: report.subrequests,
+        indexedTo: report.index?.indexedTo.toString() ?? null,
+        caughtUp: report.index?.caughtUp ?? false,
+        alerts: report.alerts,
+        reminders: report.reminders,
+      }),
+    );
   },
 } satisfies ExportedHandler<Env>;
-
-async function indexAndMonitor(env: Env, db: Db) {
-  const cfg = config(env);
-  await indexStep(db, viemReader(env.RPC_URL, cfg.factory), cfg, CRON_CHUNKS);
-  // Monitoring after indexing, so newly created circles are checked too.
-  const alerts = await checkCircles(db, viemMonitor(env.RPC_URL), Date.now());
-  if (await isFull(db)) {
-    alerts.push({
-      address: "indexer",
-      kind: "index-full",
-      detail: "D1 reached its soft size limit; new events are read from the RPC (ADR 0047).",
-      firstSeen: Date.now(),
-      lastSeen: Date.now(),
-      resolved: false,
-    });
-  }
-  await notify(env.ALERT_WEBHOOK_URL, alerts);
-}
