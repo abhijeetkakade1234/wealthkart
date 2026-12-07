@@ -2,7 +2,7 @@
 
 What's open right now. Phase-level progress is in [PHASES.md](PHASES.md); the full checklist is in [docs/STATUS.md](docs/STATUS.md).
 
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 ## Done in Phase 1
 
@@ -47,8 +47,9 @@ Last updated: 2026-11-17
 - [x] Nominee (backup) wallet in the contracts and app; the checklist reads it from the chain (ADR 0056)
 - [x] Free space in the vault (now 23,103 B after the nominee wallet, 1,473 B left under 24 KB)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
-- [ ] E2E for USDT loans (pay interest, repay) and the approve retry
-- [ ] Confirm on Fuji/fork that Avalanche USDt allows re-approving over a non-zero allowance
+- [x] E2E for USDT loans (pay interest, repay) and the approve retry (S-E2E-27/28, ADR 0059)
+- [x] Confirm on a fork that Avalanche USDt allows re-approving over a non-zero allowance: it does (S-USDT-12, ADR 0059)
+- [ ] Re-run the USDt fork test (`AVAX_FORK_RPC=... forge test --match-path test/AvalancheUsdtApprove.fork.t.sol`) before mainnet and after any USDt upgrade
 - [x] `pnpm dev:local`: one command for anvil + contracts + app on a PC (ADR 0053)
 - [x] Configurable E2E ports so parallel runs can't clash (`pnpm e2e:isolated`, ADR 0053)
 
