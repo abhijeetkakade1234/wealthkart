@@ -2,7 +2,7 @@
 
 What's open right now. Phase-level progress is in [PHASES.md](PHASES.md); the full checklist is in [docs/STATUS.md](docs/STATUS.md).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## Done in Phase 1
 
@@ -33,6 +33,8 @@ Last updated: 2026-12-07
 - [x] Circles in AVAX or USDT, chosen once at creation (ADR 0046, 0048), reviewed and hardened (ADR 0050)
 - [x] Fuji or mainnet chosen by the environment; `main`/`dev`/local mapping (ADR 0051)
 - [x] Indexer stays inside D1's free tier (ADR 0047); monitor reads USDT balances
+- [x] Fund-safety campaign: every action mixed at random, liveness checked from every state, one real lock found and fixed (ADR 0062, [report](docs/redteam/2026-12-07-fund-safety.md))
+- [ ] For the audit: RT-FS-02 (members who can't vote still count in quorum, so dormant votes, nominee claims and dissolve can stall) and RT-FS-04 (exits paid at full NAV over defaulted loans)
 
 ## Next: Phase 4 (growth)
 

@@ -1,7 +1,7 @@
 # Status: where we are and what's left
 
 **Current phase: Phase 4, growth** (Phases 0–2 done; Phase 3 code done, its audit, bug bounty and mainnet deploy are owner/external; the Phase 1 milestone is deferred by the owner). Work lands on `abhijeet`.
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 How to use this file:
 
@@ -140,6 +140,7 @@ How to use this file:
 - [ ] External audit + fixes
 - [ ] Mainnet deploy with deposit caps; contract verification on Snowtrace
 - [x] Monitoring and alerts on contracts (USDT-aware)
+- [x] Fund-safety campaign (ADR 0062): combined invariant suite I-15..I-23 for AVAX and USDT with hostile wallets, freezes and fees; liveness probes and a full wind-down after every run; gas at the bounds; eight-year lifecycle replay; Halmos on the maths; nightly deep profile. Fixed RT-FS-01 (two defaults could lock an exit for good: settle with no vote after a 3-month grace). Open for the audit: RT-FS-02 quorum gridlock, RT-FS-04 exits at full NAV over defaulted loans
 - [ ] **Milestone:** G1 live on mainnet
 
 ## Phase 4: Growth
