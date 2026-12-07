@@ -54,6 +54,8 @@ Last updated: 2026-11-17
 
 ## Owner actions (saved for after all phases are coded)
 
+Step-by-step for the Fuji ones: [docs/deploy.md](docs/deploy.md).
+
 - [ ] Phase 1 milestone: G1 plus 2–3 test circles on Fuji, demo video, Team1 application
 - [ ] Deploy the indexer: create the D1 database, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, run **Deploy indexer**, set `NEXT_PUBLIC_INDEXER_URL`
 - [ ] Reminders: `pnpm --filter @wealthkart/indexer vapid:keys`, public key in `workers/indexer/wrangler.toml` and the Pages variable `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `wrangler secret put VAPID_PRIVATE_KEY` (own pair for `--env mainnet`), check `APP_DOMAINS` is the real domain
