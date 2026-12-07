@@ -69,7 +69,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: `"${foundryBin("anvil")}" --port ${ANVIL_PORT} --chain-id ${CHAIN_ID} --silent`,
+      command: `"${foundryBin("anvil")}" --port ${ANVIL_PORT} --chain-id ${CHAIN_ID} --accounts 14 --silent`,
       port: ANVIL_PORT,
       reuseExistingServer: !process.env.CI,
     },

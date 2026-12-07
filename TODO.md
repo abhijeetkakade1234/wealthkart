@@ -48,8 +48,9 @@ Last updated: 2026-12-07
 - [x] Backup wallet steps in the activity feed; indexer cron stays under the free tier's 50 requests a run, monitor reads batched with Multicall3 (ADR 0058)
 - [x] Free space in the vault (now 23,103 B after the nominee wallet, 1,473 B left under 24 KB)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
-- [ ] E2E for USDT loans (pay interest, repay) and the approve retry
-- [ ] Confirm on Fuji/fork that Avalanche USDt allows re-approving over a non-zero allowance
+- [x] E2E for USDT loans (pay interest, repay) and the approve retry (S-E2E-27/28, ADR 0059)
+- [x] Confirm on a fork that Avalanche USDt allows re-approving over a non-zero allowance: it does (S-USDT-12, ADR 0059)
+- [ ] Re-run the USDt fork test (`AVAX_FORK_RPC=... forge test --match-path test/AvalancheUsdtApprove.fork.t.sol`) before mainnet and after any USDt upgrade
 - [x] `pnpm dev:local`: one command for anvil + contracts + app on a PC (ADR 0053)
 - [x] Configurable E2E ports so parallel runs can't clash (`pnpm e2e:isolated`, ADR 0053)
 - [x] `pnpm rehearse:fuji`: the whole Fuji deploy rehearsed on a fork of Fuji, with a pass/fail checklist (ADR 0061)

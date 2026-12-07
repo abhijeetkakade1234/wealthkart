@@ -66,6 +66,15 @@ export const ACCOUNTS = {
   gina: "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f",
   /** Only the language tests use him: anvil account 9, never in a circle, so his home is empty. */
   hari: "0xa0Ee7A142d267C1f36714E4a8F75612F20a79720",
+  /**
+   * Anvil accounts 10-13 exist because playwright.config.ts starts anvil with `--accounts 14`.
+   * Only the USDT loan test uses Ivan, Judy and Ken (a USDT circle of three founders).
+   */
+  ivan: "0xBcd4042DE499D14e55001CcbB24a551F3b954096",
+  judy: "0x71bE63f3384f5fb98995898A86B02Fb2426c5788",
+  ken: "0xFABB0ac9d68B0B445fB7357272Ff202C5651694a",
+  /** Only the USDT approve-retry test uses Lena (anvil account 13): a one-member USDT circle. */
+  lena: "0x1CBd3b2770909D4e10f157cABC84C7264073C9Ec",
 } as const;
 
 /**

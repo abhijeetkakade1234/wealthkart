@@ -58,6 +58,26 @@ export async function installFakeCore(page: Page, account: string) {
             case "wallet_revokePermissions":
               setConnected(false);
               return null;
+            case "eth_sendTransaction": {
+              // Test hooks (see `rejectNextTx`, `sentTxs`): log what the app sends, and say no
+              // like a person tapping "Reject" in Core when the test armed it for this call.
+              const tx = (params?.[0] ?? {}) as { to?: string; data?: string };
+              const selector = (tx.data ?? "0x").slice(0, 10).toLowerCase();
+              const w = window as unknown as {
+                __e2eReject?: string[];
+                __e2eSent?: Array<{ to: string; selector: string; rejected: boolean }>;
+              };
+              const armed = w.__e2eReject ?? [];
+              const rejected = armed.includes(selector);
+              if (rejected) w.__e2eReject = armed.filter((x, i) => i !== armed.indexOf(selector));
+              (w.__e2eSent ??= []).push({ to: (tx.to ?? "").toLowerCase(), selector, rejected });
+              if (rejected) {
+                const err = new Error("User rejected the request.") as Error & { code?: number };
+                err.code = 4001;
+                throw err;
+              }
+              return rpcCall(method, params ?? []);
+            }
             default:
               return rpcCall(method, params ?? []);
           }
@@ -85,5 +105,30 @@ export async function installFakeCore(page: Page, account: string) {
       announce();
     },
     { rpc: ANVIL_URL, chainId: CHAIN_ID, account },
+  );
+}
+
+/**
+ * Makes the fake wallet refuse the next transaction whose calldata starts with `selector`
+ * (EIP-1193 code 4001, as when the member taps "Reject" in Core). Lasts until the page reloads.
+ */
+export async function rejectNextTx(page: Page, selector: `0x${string}`) {
+  await page.evaluate((sel) => {
+    const w = window as unknown as { __e2eReject?: string[] };
+    (w.__e2eReject ??= []).push(sel.toLowerCase());
+  }, selector);
+}
+
+/** Every transaction the app asked the wallet to send on this page load, in order. */
+export async function sentTxs(
+  page: Page,
+): Promise<Array<{ to: string; selector: string; rejected: boolean }>> {
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __e2eSent?: Array<{ to: string; selector: string; rejected: boolean }>;
+        }
+      ).__e2eSent ?? [],
   );
 }

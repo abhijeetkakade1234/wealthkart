@@ -153,6 +153,9 @@ How to use this file:
 - [ ] Native-speaker review of the Hindi and Marathi copy before mainnet (`docs/i18n.md`)
 - [x] Onboarding guide `/start` (install Core, back up phrase, get AVAX) + first-run checklist (ADR 0054)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
+- [x] USDT loans and the approve retry in E2E (ADR 0059): S-E2E-27 (loan voted through and paid out in USDT, interest and full repayment approve-then-pay, activity in USDT) and S-E2E-28 (pay step rejected after the approve: plain failed state, retry with no second approve); fake Core can reject a transaction; anvil runs with 14 accounts
+- [x] Avalanche USDt re-approve checked on a C-Chain fork (S-USDT-12, opt-in `AVAX_FORK_RPC`): non-zero to non-zero works, so the app keeps approving directly (ADR 0059)
+- [ ] Re-run the USDt fork test before mainnet and after any USDt implementation upgrade
 - [x] Dev tools: `pnpm dev:local` (anvil + contracts + app on a PC) and configurable / free E2E ports (`pnpm e2e:isolated`) (ADR 0053)
 - [x] Fuji deploy rehearsal: `pnpm rehearse:fuji` forks Fuji, runs the workflows' own deploy script and `wrangler.toml` check (now shared scripts, and the check also refuses `FROM_BLOCK = 0`), starts the indexer from a filled copy, builds like Pages, runs a Playwright smoke (S-REH-01..08) and prints a checklist; `--no-fork` offline; manual "Rehearse Fuji deploy" workflow (ADR 0061, docs/deploy.md step 0)
 - [x] Nominee (backup) wallet built (ADR 0016, 0056): `setNominee`, claim vote at 66%, notice of at least 30 days, payout through the exit queue to the nominee, any member action ends a claim; Backup wallet card, "You are the backup wallet for ...", claim cards on Votes, cancel alert; checklist reads `nomineeOf`; S-NOM-01..16, I-14, S-E2E-50/51; self-review in `docs/redteam/2026-11-16-nominee-review.md`
