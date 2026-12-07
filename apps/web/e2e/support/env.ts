@@ -70,6 +70,8 @@ export const ACCOUNTS = {
 
 /**
  * The deployer's first contract (nonce 0): CircleFactory. Linked libraries are deployed after it
- * at predicted addresses (local-chain.cjs), so this address never moves.
+ * at predicted addresses (local-chain.cjs), so this address never moves. The Fuji rehearsal
+ * (ADR 0061) deploys with the real forge script on a fork, where the deployer's nonce isn't 0,
+ * and passes the address it got in E2E_FACTORY_ADDRESS.
  */
-export const FACTORY_ADDRESS = LOCAL_FACTORY;
+export const FACTORY_ADDRESS: string = process.env.E2E_FACTORY_ADDRESS || LOCAL_FACTORY;
