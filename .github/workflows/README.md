@@ -1,6 +1,6 @@
 # .github/workflows
 
-**What's here:** CI and deploy workflows. Details in [`../README.md`](../README.md).
+**What's here:** CI and deploy workflows, plus `nightly-contracts.yml`: the deep fund-safety campaign (`FOUNDRY_PROFILE=deep`, 1000 invariant runs x depth 200, ADR 0062) once a night and on demand. Details in [`../README.md`](../README.md).
 
 Runners are pinned to `ubuntu-24.04`, not `ubuntu-latest`: when `ubuntu-latest` moved to 26.04,
 Playwright 1.56 could no longer install Chromium and the E2E job broke. Move the pin only together
