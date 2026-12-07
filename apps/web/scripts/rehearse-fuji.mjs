@@ -231,7 +231,7 @@ async function main() {
   const webUrl = `http://127.0.0.1:${webPort}`;
   const rpc = makeRpc(rpcUrl);
 
-  // 1. Chain. One-second blocks like Fuji, so the indexer's CONFIRMATIONS = 1 behaves as it will.
+  // 1. Chain. One-second blocks like Fuji, so the indexer follows the tip as it will there.
   const anvilArgs = [
     "--port",
     String(anvilPort),

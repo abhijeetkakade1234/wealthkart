@@ -1,56 +1,126 @@
 import type { NextConfig } from "next";
 
 /**
- * Build-time settings a deployed build (Fuji or mainnet) can't go without. No optional
- * features in deployed builds: if one is missing, `next build` stops and says which one and
- * where to get it. Add a variable by adding a row here.
- *
- * Exempt: builds whose `NEXT_PUBLIC_RPC_URL` points at a chain on this machine
- * (`pnpm dev:local`, E2E against anvil, ADR 0053). They may leave these out or use dummies.
+ * Build-time settings every build needs (ADR 0063: no optional features). If one is missing or
+ * malformed, `next build` stops and says which one and where to get it. Local builds against
+ * anvil (`pnpm dev:local`, E2E, `pnpm rehearse:fuji`) need them too: they start a local indexer,
+ * make a VAPID pair and use a dummy WalletConnect id. Add a variable by adding a row here.
  *
  * Kept in this file on purpose: importing a local module from next.config.ts makes Next
  * install a require hook that breaks Tailwind's ESM-only dependency during the build.
  */
+type Env = Record<string, string | undefined>;
+
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"];
+
+function hostOf(url: string | undefined): string | null {
+  if (!url?.trim()) return null;
+  try {
+    return new URL(url.trim()).hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the build reads from a chain on this machine (anvil), not Fuji or mainnet. */
+export function isLocalChainBuild(env: Env): boolean {
+  const host = hostOf(env.NEXT_PUBLIC_RPC_URL);
+  return host !== null && LOCAL_HOSTS.includes(host);
+}
+
+/**
+ * Why an indexer URL can't be used, or null. Fuji and mainnet need https; plain http is
+ * accepted only for an indexer on this machine in a build against a local chain.
+ */
+export function indexerUrlProblem(value: string, env: Env): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "isn't a web address";
+  }
+  if (url.protocol === "https:") return null;
+  if (url.protocol === "http:" && LOCAL_HOSTS.includes(url.hostname) && isLocalChainBuild(env)) {
+    return null;
+  }
+  return "must start with https:// (plain http only for a local indexer with a local chain)";
+}
+
+/** Why a VAPID public key can't be used, or null: it must be a base64url P-256 point (65 bytes). */
+export function vapidKeyProblem(value: string): string | null {
+  const key = value.replace(/=+$/, "");
+  if (!/^[A-Za-z0-9_-]+$/.test(key)) return "isn't base64url text";
+  const bytes = Buffer.from(key, "base64url");
+  if (bytes.length !== 65 || bytes[0] !== 4) {
+    return `isn't a P-256 public key (expected 65 bytes starting with 0x04, got ${bytes.length})`;
+  }
+  return null;
+}
+
 export const REQUIRED_PUBLIC_ENV = [
+  {
+    name: "NEXT_PUBLIC_INDEXER_URL",
+    what: "indexer Worker URL; circle history is read only from it (ADR 0063)",
+    where: "docs/deploy.md step 5",
+    problem: indexerUrlProblem,
+  },
+  {
+    name: "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
+    what: "Web Push public key for payment reminders (ADR 0052)",
+    where: "docs/deploy.md step 4",
+    problem: (value: string) => vapidKeyProblem(value),
+  },
   {
     name: "NEXT_PUBLIC_WC_PROJECT_ID",
     what: "Reown Cloud project id for Core on your phone (ADR 0060)",
     where: "docs/deploy.md step 6",
+    problem: () => null,
   },
 ] as const;
 
-type Env = Record<string, string | undefined>;
+type Setting = (typeof REQUIRED_PUBLIC_ENV)[number];
 
-/** True when the build reads from a chain on this machine (anvil), not Fuji or mainnet. */
-export function isLocalChainBuild(env: Env): boolean {
-  const rpc = env.NEXT_PUBLIC_RPC_URL?.trim();
-  if (!rpc) return false;
-  try {
-    return ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(new URL(rpc).hostname);
-  } catch {
-    return false;
-  }
-}
-
-/** The required settings that are missing or blank; always none for a local-chain build. */
-export function missingRequiredEnv(env: Env) {
-  if (isLocalChainBuild(env)) return [];
+/** The required settings that are missing or blank. */
+export function missingRequiredEnv(env: Env): Setting[] {
   return REQUIRED_PUBLIC_ENV.filter((v) => !env[v.name]?.trim());
 }
 
-/** Throws a readable error listing every missing setting. */
+/** The required settings that are set but can't work, with the reason. */
+export function invalidRequiredEnv(env: Env): Array<{ setting: Setting; reason: string }> {
+  const out: Array<{ setting: Setting; reason: string }> = [];
+  for (const v of REQUIRED_PUBLIC_ENV) {
+    const value = env[v.name]?.trim();
+    if (!value) continue;
+    const reason = v.problem(value, env);
+    if (reason) out.push({ setting: v, reason });
+  }
+  return out;
+}
+
+/** Throws a readable error listing every missing or malformed setting. */
 export function assertRequiredEnv(env: Env): void {
   const missing = missingRequiredEnv(env);
-  if (missing.length === 0) return;
+  const invalid = invalidRequiredEnv(env);
+  if (missing.length === 0 && invalid.length === 0) return;
   const network = env.NEXT_PUBLIC_NETWORK?.trim() || "fuji";
-  throw new Error(
-    [
-      `This ${network} build is missing required settings:`,
-      ...missing.map((v) => `  - ${v.name}: ${v.what}. See ${v.where}.`),
-      "Set them in Cloudflare Pages (Settings > Environment variables) or apps/web/.env.local.",
-      "Local builds against anvil (NEXT_PUBLIC_RPC_URL on localhost) don't need them.",
-    ].join("\n"),
+  const lines = [`This ${network} build can't go ahead:`];
+  if (missing.length) {
+    lines.push("Missing required settings:");
+    lines.push(...missing.map((v) => `  - ${v.name}: ${v.what}. See ${v.where}.`));
+  }
+  if (invalid.length) {
+    lines.push("Settings that won't work:");
+    lines.push(
+      ...invalid.map(
+        ({ setting, reason }) => `  - ${setting.name} ${reason}. See ${setting.where}.`,
+      ),
+    );
+  }
+  lines.push(
+    "Set them in Cloudflare Pages (Settings > Environment variables) or apps/web/.env.local.",
+    "Every build needs all of them, local ones too: `pnpm dev:local` and the E2E setup fill them in.",
   );
+  throw new Error(lines.join("\n"));
 }
 
 // `next build` runs with NODE_ENV=production; `next dev` and tests don't check.
