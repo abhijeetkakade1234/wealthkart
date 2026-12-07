@@ -33,8 +33,8 @@ const agreeLinkCls =
 /**
  * Sign-in: art on the left, one clear action on the right (ADR 0025 look, ADR 0026 states).
  * There is no account: connecting Core is the login (ADR 0003, 0004). Once the wallet is
- * ready we send the person back where they were going. With a WalletConnect project id the
- * page also offers "Use Core on your phone" (ADR 0060).
+ * ready we send the person back where they were going. The page also offers "Use Core on your
+ * phone" (ADR 0060).
  */
 export function LoginScreen() {
   const router = useRouter();
@@ -46,9 +46,7 @@ export function LoginScreen() {
   // Once Core on the phone has said yes, the usual states take over (e.g. wrong network).
   const phoneState = phone.state;
   const panel =
-    phone.available &&
-    phoneState.step !== "idle" &&
-    !(phoneState.step === "done" && w.status !== "ready")
+    phoneState.step !== "idle" && !(phoneState.step === "done" && w.status !== "ready")
       ? phoneState
       : undefined;
 
@@ -114,13 +112,11 @@ export function LoginScreen() {
               />
             ) : (
               <>
-                {phone.available && isPhone && w.status === "no-core" ? (
+                {isPhone && w.status === "no-core" ? (
                   <PhoneOption primary onStart={() => void phone.start()} />
                 ) : null}
                 <SignInAction status={w.status} />
-                {phone.available &&
-                w.status !== "wrong-network" &&
-                !(isPhone && w.status === "no-core") ? (
+                {w.status !== "wrong-network" && !(isPhone && w.status === "no-core") ? (
                   <PhoneOption primary={false} onStart={() => void phone.start()} />
                 ) : null}
               </>

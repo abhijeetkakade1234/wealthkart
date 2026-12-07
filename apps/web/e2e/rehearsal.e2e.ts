@@ -197,7 +197,7 @@ test.describe("Fuji rehearsal @rehearsal", () => {
   }) => {
     expect((await health()).push).toBe(true);
     // Headless Chromium has no real push service, so the browser side is mocked like S-E2E-34.
-    // Without the VAPID key in the build the card would say reminders aren't set up instead.
+    // The build can't be made without the VAPID key (ADR 0063); the Worker must have it too.
     const context = await browser.newContext();
     const a = await context.newPage();
     await installFakeCore(a, alice);

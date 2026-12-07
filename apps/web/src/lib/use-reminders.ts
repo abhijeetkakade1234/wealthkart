@@ -15,7 +15,6 @@ import {
   pushApi,
   pushSupport,
   readDevice,
-  REMINDERS_CONFIGURED,
   signInMessage,
   VAPID_PUBLIC_KEY,
   writeDevice,
@@ -24,21 +23,14 @@ import {
 /**
  * Reminders on this device (ADR 0052). One state the cards render from:
  *
- *   loading -> not-set-up | unsupported | ios-install | denied | off | other-wallet | on
+ *   loading -> unsupported | ios-install | denied | off | other-wallet | on
  *
  * Turning on: ask for notification permission, subscribe with the push service, sign one
  * message in Core (free), send it to the Worker, keep the device token here. Turning off works
  * with that token. Settings changes use the token too, so they never need another signature.
  */
 export type ReminderStatus =
-  | "loading"
-  | "not-set-up"
-  | "unsupported"
-  | "ios-install"
-  | "denied"
-  | "off"
-  | "other-wallet"
-  | "on";
+  "loading" | "unsupported" | "ios-install" | "denied" | "off" | "other-wallet" | "on";
 
 /** Plain message for a push API or browser failure. */
 export function reminderError(err: unknown): string {
@@ -89,7 +81,7 @@ export function useReminders() {
 
   const settings = useQuery({
     queryKey: ["reminders", mine?.endpoint, mine?.address],
-    enabled: Boolean(mine) && REMINDERS_CONFIGURED,
+    enabled: Boolean(mine),
     queryFn: async () => {
       try {
         return await pushApi.settings({ endpoint: mine!.endpoint, token: mine!.token });
@@ -108,7 +100,6 @@ export function useReminders() {
 
   let status: ReminderStatus;
   if (support === null) status = "loading";
-  else if (!REMINDERS_CONFIGURED) status = "not-set-up";
   else if (support !== "ready") status = support;
   else if (permission === "denied") status = "denied";
   else if (mine && permission === "granted") status = "on";

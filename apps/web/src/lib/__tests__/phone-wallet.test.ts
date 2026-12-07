@@ -73,12 +73,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("S-WEB-64 Core on your phone exists only when a WalletConnect project id is set (ADR 0060)", () => {
-  it("has only the Core extension connector without a project id", () => {
-    expect(connectorsFor("")).toHaveLength(1);
-  });
-
-  it("adds the phone connector with a project id", () => {
+describe("S-WEB-64 every build has Core on your phone next to the extension (ADR 0060, 0063)", () => {
+  it("always adds the phone connector", () => {
     const fns = connectorsFor("abc123");
     expect(fns).toHaveLength(2);
     const { config } = fakeConfig();
@@ -87,11 +83,8 @@ describe("S-WEB-64 Core on your phone exists only when a WalletConnect project i
     expect(phone.name).toBe("Core on your phone");
   });
 
-  it("reads NEXT_PUBLIC_WC_PROJECT_ID at build time and treats blanks as unset", async () => {
-    vi.stubEnv("NEXT_PUBLIC_WC_PROJECT_ID", "  ");
-    vi.resetModules();
-    expect((await import("../phone-wallet")).WC_PROJECT_ID).toBe("");
-    vi.stubEnv("NEXT_PUBLIC_WC_PROJECT_ID", "abc123");
+  it("reads NEXT_PUBLIC_WC_PROJECT_ID at build time, trimmed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_WC_PROJECT_ID", "  abc123 ");
     vi.resetModules();
     expect((await import("../phone-wallet")).WC_PROJECT_ID).toBe("abc123");
   });

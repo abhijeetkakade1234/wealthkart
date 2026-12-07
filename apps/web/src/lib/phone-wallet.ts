@@ -5,8 +5,8 @@ import { UserRejectedRequestError } from "viem";
  * Core on your phone (ADR 0060): WalletConnect v2 to the Core mobile app, for members who
  * open the site in a phone's normal browser or on a laptop without the Core extension.
  *
- * Only on when `NEXT_PUBLIC_WC_PROJECT_ID` (a free Reown Cloud project id) is set at build
- * time. Without it the app has the Core extension connector only, exactly as before.
+ * Always on: `NEXT_PUBLIC_WC_PROJECT_ID` (a free Reown Cloud project id) is required at build
+ * time (next.config.ts, ADR 0063); local builds use a dummy id.
  *
  * Core only (ADR 0003): there is no wallet list. The page draws its own QR code, which only
  * Core is asked to scan, and on phones it opens Core directly with `core://wc?uri=...`.
