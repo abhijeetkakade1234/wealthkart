@@ -96,6 +96,37 @@ contract MathSymbolicTest is Test {
         assert(t1 < PeriodMath.startOfDay(p1 + 1, 1));
     }
 
+    // ---------------------------------------------------------------- plain-arithmetic model
+    // The solver can't get through OZ `mulDiv` (512-bit product, modular inverse). Below its
+    // fast path `mulDiv(x, y, d) == x * y / d` whenever `x * y` fits 256 bits, which holds for
+    // every uint128 input. These checks prove the same properties on that formula with
+    // amounts bounded to uint64 so the solver can finish (results: red-team report).
+
+    uint256 internal constant B64 = type(uint64).max;
+    uint256 internal constant VS = 1e6;
+    uint256 internal constant VA = 1;
+
+    function check_model_stakeNeverExceedsAssets(uint256 s, uint256 ta, uint256 ts) public pure {
+        vm.assume(ta <= B64 && ts <= B64 && s <= ts);
+        assert(s * (ta + VA) / (ts + VS) <= ta);
+    }
+
+    function check_model_depositThenExitNeverProfits(uint256 a, uint256 ta, uint256 ts)
+        public
+        pure
+    {
+        vm.assume(a <= B64 && ta <= B64 && ts <= B64);
+        uint256 minted = a * (ts + VS) / (ta + VA);
+        assert(minted * (ta + a + VA) / (ts + minted + VS) <= a);
+    }
+
+    function check_model_exitFeeRoundsForTheCircle(uint256 value, uint256 bps) public pure {
+        vm.assume(value <= B64 && bps <= 1000);
+        uint256 fee = (value * bps + 9999) / 10_000;
+        assert(fee <= value);
+        assert(fee * 10_000 >= value * bps);
+    }
+
     // ---------------------------------------------------------------- forge fuzz mirrors
 
     function testFuzz_FS_depositThenExitNeverProfits(uint256 a, uint256 ta, uint256 ts)
