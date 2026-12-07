@@ -100,4 +100,19 @@ export const activity: Dict["activity"] = {
   settledWithGuarantor:
     "{name} का डिफ़ॉल्ट हुआ लोन चुका दिया गया: {fromBorrower} उनकी बचत से और {fromGuarantor} {guarantor} की बचत से।",
   settledLoss: "{lost} की भरपाई नहीं हो सकी, यह सब सदस्यों में बँटेगा।",
+
+  // बैकअप वॉलेट (नॉमिनी, ADR 0056)
+  nomineeSet: "{name} ने {nominee} को अपना बैकअप वॉलेट (नॉमिनी) चुना।",
+  nomineeCleared: "{name} ने अपना बैकअप वॉलेट हटा दिया।",
+  claimRequested: "{name} के चुने हुए बैकअप वॉलेट {nominee} ने सर्कल से {name} का हिस्सा माँगा।",
+  votedYesClaim: "{voter} ने {name} का हिस्सा उनके बैकअप वॉलेट को देने के पक्ष में वोट दिया।",
+  votedNoClaim: "{voter} ने {name} का हिस्सा उनके बैकअप वॉलेट को देने के ख़िलाफ़ वोट दिया।",
+  claimApproved:
+    "वोट बंद हुआ: नोटिस अवधि के बाद {name} का हिस्सा {nominee} को मिलेगा, अगर {name} इसे रद्द न करें।",
+  claimRejected: "वोट बंद हुआ: सर्कल ने {name} का हिस्सा उनके बैकअप वॉलेट को न देने का फ़ैसला किया।",
+  claimExpired: "वोट बंद हुआ: {name} के हिस्से के दावे पर काफ़ी सदस्यों के वोट देने से पहले समय ख़त्म हो गया।",
+  claimOther: "{name} के हिस्से के दावे पर वोट बंद हुआ ({status})।",
+  claimClosedAnon: "बैकअप वॉलेट का एक दावा बंद हुआ: {status}।",
+  claimCancelled: "{name} ने अपने हिस्से का दावा रद्द कर दिया, इसलिए हिस्सा उन्हीं का रहेगा।",
+  nomineePaid: "{name} का {amount} का हिस्सा उनके बैकअप वॉलेट {nominee} को भेज दिया गया।",
 };

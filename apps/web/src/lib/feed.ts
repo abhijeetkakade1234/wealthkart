@@ -63,7 +63,10 @@ export function toFeed(logs: readonly DecodedLog[], asset: CircleAsset = AVAX): 
   // Small loan amounts (interest) keep four decimals so they don't read as 0.00.
   const amt = (units: bigint) => money(units, asset);
   // Request id -> who it is about, so "closed" lines can say who got in or was paused.
-  const requests = new Map<number, { kind: "join" | "dormant"; account: string; name: string }>();
+  const requests = new Map<
+    number,
+    { kind: "join" | "dormant" | "claim"; account: string; name: string }
+  >();
   // Loan request id -> borrower and kind, so loan votes and results can say whose loan it is.
   const loanRequests = new Map<number, { settle: boolean; borrower: string; amount: bigint }>();
   const items: FeedItem[] = [];
@@ -180,6 +183,10 @@ export function toFeed(logs: readonly DecodedLog[], asset: CircleAsset = AVAX): 
           if (r.kind === "join") {
             const p = { voter: n(v), name: r.name || shortAddress(r.account) };
             return yes ? t("activity.votedYesJoin", p) : t("activity.votedNoJoin", p);
+          }
+          if (r.kind === "claim") {
+            const p = { voter: n(v), name: n(r.account) };
+            return yes ? t("activity.votedYesClaim", p) : t("activity.votedNoClaim", p);
           }
           const p = { voter: n(v), name: n(r.account) };
           return yes ? t("activity.votedYesPause", p) : t("activity.votedNoPause", p);
@@ -347,9 +354,73 @@ export function toFeed(logs: readonly DecodedLog[], asset: CircleAsset = AVAX): 
         });
         break;
       }
+      case "NomineeSet": {
+        const m = str(a.member);
+        const nom = str(a.nominee);
+        const cleared = nom === "" || nom === ZERO;
+        push("member", cleared ? [m] : [m, nom], (n) =>
+          cleared
+            ? t("activity.nomineeCleared", { name: n(m) })
+            : t("activity.nomineeSet", { name: n(m), nominee: n(nom) }),
+        );
+        break;
+      }
+      case "NomineeClaimRequested": {
+        const m = str(a.member);
+        const nom = str(a.nominee);
+        requests.set(num(a.requestId), { kind: "claim", account: m, name: "" });
+        push("vote", [nom, m], (n) =>
+          t("activity.claimRequested", { nominee: n(nom), name: n(m) }),
+        );
+        break;
+      }
+      case "NomineeClaimApproved": {
+        const m = str(a.member);
+        const nom = str(a.nominee);
+        push("vote", [m, nom], (n) => t("activity.claimApproved", { name: n(m), nominee: n(nom) }));
+        break;
+      }
+      case "NomineeClaimCancelled": {
+        const m = str(a.member);
+        const nom = str(a.nominee);
+        push("member", nom && nom !== ZERO ? [m, nom] : [m], (n) =>
+          t("activity.claimCancelled", { name: n(m) }),
+        );
+        break;
+      }
+      case "NomineePaid": {
+        const m = str(a.member);
+        const nom = str(a.nominee);
+        push("member", [m, nom], (n) =>
+          t("activity.nomineePaid", {
+            name: n(m),
+            nominee: n(nom),
+            amount: amt(a.payout as bigint),
+          }),
+        );
+        break;
+      }
       case "RequestClosed": {
         const r = requests.get(num(a.requestId));
         const status = STATUS[num(a.status)] ?? "none";
+        // Backup wallet claims (Membership.Kind.Claim = 2). A pass is told by
+        // NomineeClaimApproved and a cancel by NomineeClaimCancelled, so only other ends show.
+        if (r?.kind === "claim" || num(a.kind) === 2) {
+          if (status === "approved" || status === "cancelled") break;
+          push("vote", r ? [r.account] : [], (n) => {
+            if (!r) return t("activity.claimClosedAnon", { status: t(STATUS_KEY[status]) });
+            const p = { name: n(r.account) };
+            switch (status) {
+              case "rejected":
+                return t("activity.claimRejected", p);
+              case "expired":
+                return t("activity.claimExpired", p);
+              default:
+                return t("activity.claimOther", { ...p, status: t(STATUS_KEY[status]) });
+            }
+          });
+          break;
+        }
         push("vote", r ? [r.account] : [], (n) => {
           if (!r) {
             return t("activity.voteClosedAnon", {
