@@ -8,11 +8,13 @@
 | Path             | Purpose                                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `src/index.ts`   | Worker entry: `fetch` (API) and `scheduled` (cron every minute)                                                                 |
+| `src/cron.ts`    | One cron run: catch-up, monitor, webhook, reminders, inside one subrequest budget (ADR 0058)                                    |
+| `src/budget.ts`  | The run's subrequest budget (45 of the free tier's 50): a counting `fetch` that refuses past the limit                          |
 | `src/indexer.ts` | `indexStep`: catch up block ranges after the cursor, factory circles first, then their events                                   |
-| `src/chain.ts`   | viem reader: `CircleCreated` from the factory, decoded vault events for many circles at once                                    |
+| `src/chain.ts`   | viem reader: `CircleCreated` from the factory, decoded vault events for many circles at once; Multicall3 monitor reads          |
 | `src/store.ts`   | D1 queries (parameterised), forward-only cursor, idempotent inserts                                                             |
 | `src/api.ts`     | `GET /v1/health`, `GET /v1/alerts`, `GET /v1/circles/:address/logs?fromBlock&fromLogIndex&limit`, `POST /v1/push/*` (open CORS) |
-| `src/monitor.ts` | Contract monitoring (ADR 0041): solvency check per circle, alerts table, webhook                                                |
+| `src/monitor.ts` | Contract monitoring (ADR 0041): solvency check, 100 circles per Multicall3 read (ADR 0058), alerts table, webhook               |
 | `src/codec.ts`   | Bigint-safe JSON (`{"$n":"123"}`)                                                                                               |
 | `src/push/`      | Reminders (ADR 0052): push API, SIWE check, schedule, chain reader, sender, cron step (own README)                              |
 | `scripts/`       | `vapid-keys.mjs`: makes a VAPID key pair (`pnpm vapid:keys`)                                                                    |
@@ -21,6 +23,10 @@
 | `wrangler.toml`  | Fuji settings, D1 binding, cron; `[env.e2e]` points at the local anvil chain                                                    |
 
 **Free tier:** D1 allows 500 MB per database. At `D1_SOFT_LIMIT_MB` (450) the indexer stops storing new events and raises an `index-full` alert; the app reads newer blocks from the RPC (ADR 0047).
+
+**What's indexed:** every event in the SDK's vault ABI, stored by name with its arguments, so new events (e.g. the backup wallet events of ADR 0056) need no migration. Unknown events are skipped.
+
+**Subrequests (ADR 0058):** the Workers free tier allows 50 outgoing requests per invocation. A cron run counts every request against a budget of 45. Catch-up goes first and leaves room for the monitor (4: 200 circles in two Multicall3 reads of 100, plus a USDT round each), the webhook (1) and reminders (16, when on). Whatever doesn't fit carries on next minute. Monitor alerts: `insolvent` (holds less than its cash) and `unreadable` (the circle's own reads revert).
 
 **Reminders (ADR 0052):** the same cron looks at up to 10 (wallet, circle) pairs a minute, each about once an hour, reads their state by RPC and sends at most 20 pushes a run. The push API:
 

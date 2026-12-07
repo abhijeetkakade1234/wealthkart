@@ -130,6 +130,17 @@ test.describe("backup wallet", () => {
     // Her installment came to Gina (less the gas Gina paid for the payout).
     expect(await balanceOf(ACCOUNTS.gina)).toBeGreaterThan(before + 400_000_000_000_000_000n);
     expect(await vaultUint(circle, "memberCount")).toBe(members - 1n);
+
+    // The activity feed tells the story in plain words, read through the indexer (ADR 0058).
+    // Searching Gina's address keeps it to the backup wallet's own steps.
+    await alice.goto(`/app/circle/activity/?id=${circle}`);
+    await alice.getByLabel("Search by name, address or transaction").fill(ACCOUNTS.gina);
+    const feed = alice.getByTestId("activity-item");
+    await expect(feed).toHaveCount(4);
+    await expect(feed.nth(0)).toContainText(/share of [\d.]+ AVAX was paid to their backup wallet/);
+    await expect(feed.nth(1)).toContainText(/share goes to .+ after the notice period, unless/);
+    await expect(feed.nth(2)).toContainText(/, the backup wallet .+ named, asked the circle for/);
+    await expect(feed.nth(3)).toContainText(/ named .+ as their backup wallet\./);
   });
 
   test("S-E2E-51 a member who is fine cancels a claim and comes back", async ({ browser }) => {

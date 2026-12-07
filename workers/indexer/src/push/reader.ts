@@ -56,9 +56,13 @@ export function viemCircleRegistry(rpcUrl: string, factory: string) {
     );
 }
 
-export function viemReminderReader(rpcUrl: string): ReminderReader {
+/** `fetchFn` is the cron run's budgeted fetch (ADR 0058), so every batch is counted. */
+export function viemReminderReader(rpcUrl: string, fetchFn?: typeof fetch): ReminderReader {
   const client = createPublicClient({
-    transport: http(rpcUrl, { batch: { batchSize: 40, wait: 16 } }),
+    transport: http(rpcUrl, {
+      batch: { batchSize: 40, wait: 16 },
+      ...(fetchFn ? { fetchFn } : {}),
+    }),
   });
   const read = <T>(address: string, functionName: string, args: unknown[] = []) =>
     client.readContract({

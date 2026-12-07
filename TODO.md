@@ -2,7 +2,7 @@
 
 What's open right now. Phase-level progress is in [PHASES.md](PHASES.md); the full checklist is in [docs/STATUS.md](docs/STATUS.md).
 
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 ## Done in Phase 1
 
@@ -45,6 +45,7 @@ Last updated: 2026-11-17
 - [ ] Native-speaker review of the Hindi and Marathi copy before mainnet (glossary in `docs/i18n.md`)
 - [x] Onboarding guide at `/start` and a first-run checklist on the home screen (ADR 0054)
 - [x] Nominee (backup) wallet in the contracts and app; the checklist reads it from the chain (ADR 0056)
+- [x] Backup wallet steps in the activity feed; indexer cron stays under the free tier's 50 requests a run, monitor reads batched with Multicall3 (ADR 0058)
 - [x] Free space in the vault (now 23,103 B after the nominee wallet, 1,473 B left under 24 KB)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
 - [ ] E2E for USDT loans (pay interest, repay) and the approve retry

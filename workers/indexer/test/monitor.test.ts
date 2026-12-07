@@ -21,12 +21,18 @@ const idleChain: ChainReader = {
   circleLogs: async () => [],
 };
 
-function reader(state: Record<string, { balance: bigint; assets: bigint; lent: bigint } | "fail">) {
+/** Fake batch reader: "fail" = that circle's calls revert; "down" = the whole read fails. */
+function reader(
+  state: Record<string, { balance: bigint; assets: bigint; lent: bigint } | "fail" | "down">,
+) {
   return {
-    solvency: async (c: string) => {
-      const s = state[c];
-      if (!s || s === "fail") throw new Error("rpc");
-      return { balance: s.balance, totalAssets: s.assets, loansOutstanding: s.lent };
+    solvencyMany: async (cs: string[]) => {
+      if (cs.some((c) => state[c] === "down")) throw new Error("rpc");
+      return cs.map((c) => {
+        const s = state[c];
+        if (!s || s === "fail" || s === "down") return { error: "could not read totalAssets" };
+        return { balance: s.balance, totalAssets: s.assets, loansOutstanding: s.lent };
+      });
     },
   } satisfies MonitorReader;
 }
@@ -86,7 +92,7 @@ describe("contract monitoring (ADR 0041)", () => {
     );
     const found = await checkCircles(
       db,
-      reader({ [A]: { balance: 15n, assets: 10n, lent: 0n }, [B]: "fail" }),
+      reader({ [A]: { balance: 15n, assets: 10n, lent: 0n }, [B]: "down" }),
       1000,
     );
     expect(found).toHaveLength(0);
@@ -105,14 +111,14 @@ describe("contract monitoring (ADR 0041)", () => {
     );
     const seen: string[] = [];
     const spy: MonitorReader = {
-      solvency: async (c) => {
-        seen.push(c);
-        return { balance: 1n, totalAssets: 1n, loansOutstanding: 0n };
+      solvencyMany: async (cs) => {
+        seen.push(...cs);
+        return cs.map(() => ({ balance: 1n, totalAssets: 1n, loansOutstanding: 0n }));
       },
     };
-    await checkCircles(db, spy, 1, 1);
-    await checkCircles(db, spy, 2, 1);
-    await checkCircles(db, spy, 3, 1);
+    await checkCircles(db, spy, 1, { batch: 1 });
+    await checkCircles(db, spy, 2, { batch: 1 });
+    await checkCircles(db, spy, 3, { batch: 1 });
     expect(seen).toEqual([A, B, A]);
   });
 

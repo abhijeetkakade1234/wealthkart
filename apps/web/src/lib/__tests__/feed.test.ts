@@ -210,4 +210,80 @@ describe("activity feed (D7)", () => {
     // An approved close is told by LoanDisbursed instead.
     expect(f).toHaveLength(6);
   });
+
+  it("S-ACT-06 backup wallet events read as plain sentences, and the claim vote names whose share it is", () => {
+    const GINA = "0x6666000000000000000000000000000000000006";
+    const who = (a: string) =>
+      a.toLowerCase() === GINA.toLowerCase() ? "Gina" : a === CAROL ? "CarolK" : names(a);
+    const f = toFeed([
+      log("NomineeSet", { member: CAROL, nominee: GINA }),
+      log("NomineeClaimRequested", {
+        requestId: 7n,
+        member: CAROL,
+        nominee: GINA,
+        deadline: 0n,
+        eligible: 2n,
+      }),
+      log("Voted", { requestId: 7n, voter: ALICE, support: true }),
+      log("RequestClosed", { requestId: 7n, kind: 2, status: 2 }),
+      log("NomineeClaimApproved", {
+        member: CAROL,
+        nominee: GINA,
+        maturesAt: 1_800_000_000n,
+        feeBps: 0n,
+      }),
+      log("NomineePaid", { member: CAROL, nominee: GINA, payout: AVAX }),
+      log("NomineeClaimCancelled", { member: CAROL, nominee: GINA }),
+      log("RequestClosed", { requestId: 8n, kind: 2, status: 3 }),
+      log("NomineeSet", { member: CAROL, nominee: ZERO }),
+    ]);
+    expect(f.map((x) => x.text(who))).toEqual([
+      "CarolK removed their backup wallet.",
+      "A backup wallet claim closed: rejected.",
+      "CarolK cancelled the claim on their share, so it stays theirs.",
+      "CarolK's share of 1.00 AVAX was paid to their backup wallet Gina.",
+      "Vote closed: CarolK's share goes to Gina after the notice period, unless CarolK cancels.",
+      "Alice voted yes on paying CarolK's share to their backup wallet.",
+      "Gina, the backup wallet CarolK named, asked the circle for CarolK's share.",
+      "CarolK named Gina as their backup wallet.",
+    ]);
+    // A passed claim is told once (by NomineeClaimApproved), not again by RequestClosed.
+    expect(f).toHaveLength(8);
+    // The backup wallet is searchable, and claim steps sit under Votes and Members.
+    expect(filterFeed(f, "all", "gina", who)).toHaveLength(5);
+    expect(filterFeed(f, "vote", "", who)).toHaveLength(4);
+  });
+
+  it("S-ACT-06 a claim vote that fails or runs out of time says so", () => {
+    const f = toFeed([
+      log("NomineeClaimRequested", {
+        requestId: 4n,
+        member: CAROL,
+        nominee: ALICE,
+        deadline: 0n,
+        eligible: 2n,
+      }),
+      log("RequestClosed", { requestId: 4n, kind: 2, status: 3 }),
+      log("NomineeClaimRequested", {
+        requestId: 5n,
+        member: CAROL,
+        nominee: ALICE,
+        deadline: 0n,
+        eligible: 2n,
+      }),
+      log("Voted", { requestId: 5n, voter: ALICE, support: false }),
+      log("RequestClosed", { requestId: 5n, kind: 2, status: 4 }),
+      log("RequestClosed", { requestId: 5n, kind: 2, status: 5 }),
+    ]);
+    const lines = f.map((x) => x.text(names));
+    expect(lines).toContain(
+      "Vote closed: the circle chose not to pay 0xCccc…0003's share to their backup wallet.",
+    );
+    expect(lines).toContain(
+      "Vote closed: time ran out before enough members voted on the claim for 0xCccc…0003's share.",
+    );
+    expect(lines).toContain("Alice voted no on paying 0xCccc…0003's share to their backup wallet.");
+    // A cancelled claim vote is told by NomineeClaimCancelled.
+    expect(f).toHaveLength(5);
+  });
 });
