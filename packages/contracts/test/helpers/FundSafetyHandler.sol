@@ -736,6 +736,12 @@ contract FundSafetyHandler is Test {
         if (vault.dissolved()) return "";
         _closeAllVotes();
         if (vault.dissolved()) return "";
+        // A rule change still waiting would block the fresh proposal in (3): apply it first.
+        (, uint64 effectiveAt) = vault.pendingRuleChange();
+        if (effectiveAt != 0) {
+            if (effectiveAt > block.timestamp) vm.warp(effectiveAt);
+            try vault.applyRuleChange() {} catch {}
+        }
         _currentPay();
         // (2) Clear the members who stopped paying. Each round removes one, or a month passes
         // for one who is behind but not yet dormant-eligible.
@@ -772,18 +778,13 @@ contract FundSafetyHandler is Test {
             _currentPay();
         }
         if (vault.dissolved()) return "";
-        (address left, bool still) = _behind();
-        if (left != address(0) || still) return ""; // ran out of rounds; not a gridlock claim
-
         // (3) A fresh proposal: the base is exactly who can vote, and all-yes passes.
         vm.warp(block.timestamp + 1 days + 1); // proposal cooldown
         _currentPay();
-        (, uint64 effectiveAt) = vault.pendingRuleChange();
-        if (effectiveAt != 0) {
-            if (effectiveAt > block.timestamp) vm.warp(effectiveAt);
-            try vault.applyRuleChange() {} catch {}
-            _currentPay();
-        }
+        // Ran out of rounds, or someone fell behind during the warps (a Tether-frozen member
+        // can't pay): not a gridlock claim.
+        (address left, bool still) = _behind();
+        if (left != address(0) || still) return "";
         address proposer;
         uint256 able;
         for (uint256 i = 0; i < actors.length; ++i) {
@@ -963,19 +964,19 @@ contract FundSafetyHandler is Test {
             for (uint256 k = 0; k < actors.length && !proposed; ++k) {
                 proposed = _call(actors[k], 0, abi.encodeCall(CircleVault.proposeSettle, (b)));
             }
-            if (!proposed) {
-                _fail("no member could propose a settle");
-                continue;
-            }
-            voteLoanAll(0, 0);
-            vm.warp(block.timestamp + 15 days);
-            (uint256[] memory lids,) = ILoanBookViews(address(vault)).openLoanRequestsPage(0, 100);
-            for (uint256 k = 0; k < lids.length; ++k) {
-                try vault.finalizeLoan(lids[k]) {} catch {}
+            if (proposed) {
+                voteLoanAll(0, 0);
+                vm.warp(block.timestamp + 15 days);
+                (uint256[] memory lids,) =
+                    ILoanBookViews(address(vault)).openLoanRequestsPage(0, 100);
+                for (uint256 k = 0; k < lids.length; ++k) {
+                    try vault.finalizeLoan(lids[k]) {} catch {}
+                }
             }
             if (ILoanBookViews(address(vault)).loanOf(b).principal != 0) {
-                // The vote failed (frozen members count in quorum but can't vote). After the
-                // grace anyone settles with no vote (ADR 0062, RT-FS-01).
+                // No member left who could propose (a small circle where everyone else is
+                // tied to a default or gone), or the vote failed. After the grace anyone
+                // settles with no vote (ADR 0062, RT-FS-01).
                 vm.warp(block.timestamp + (LoanBook.SETTLE_GRACE_MONTHS + 1) * 31 days);
                 vm.prank(HEIR);
                 (bool ok,) = address(vault).call(abi.encodeCall(CircleVault.proposeSettle, (b)));
