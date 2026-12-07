@@ -28,7 +28,7 @@ export const membership: Dict["membership"] = {
 
   dormantHint_one: "{count} महिन्याचा हप्ता चुकला. सर्कल त्यांचे हप्ते थांबवण्यावर मतदान करू शकते.",
   dormantHint_other: "{count} महिन्यांचे हप्ते चुकले. सर्कल त्यांचे हप्ते थांबवण्यावर मतदान करू शकते.",
-  tallyMarkDormant: "{pct}% पेक्षा जास्त होय हवे",
+  tallyMarkDormant: "{pct}% पेक्षा जास्त होय हवे; आधी वेळ संपली तर दिलेली मते निर्णय घेतील",
   tallyMarkJoin: "{pct}% होय हवे",
   tally_one: "आवश्यक {count} मतापैकी {cast} · {yes} होय, {no} नाही · {mark}",
   tally_other: "आवश्यक {count} मतांपैकी {cast} · {yes} होय, {no} नाही · {mark}",

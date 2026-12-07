@@ -1,9 +1,17 @@
 import { expect, test } from "@playwright/test";
 import type { Address } from "viem";
 
-import { warpToNextMonth } from "./support/chain";
+import { increaseTime, warpToNextMonth } from "./support/chain";
 import { ACCOUNTS } from "./support/env";
-import { asWallet, createCircle, payAllDue, vaultWrite } from "./support/vault";
+import {
+  asWallet,
+  createCircle,
+  openDormantOf,
+  payAllDue,
+  vaultSend,
+  vaultUint,
+  vaultWrite,
+} from "./support/vault";
 
 /**
  * Dormant members end to end (ADR 0010, ADR 0032, RT-11). Carol loses her wallet; Alice asks
@@ -73,5 +81,41 @@ test.describe("dormant members", () => {
     await expect(carol.getByText(/Welcome back/)).toBeVisible();
     await carol.reload();
     await expect(carol.getByText("Your payments are paused")).toHaveCount(0);
+  });
+
+  test("S-E2E-FS-08 a dormant vote that ends without quorum is settled by the votes cast", async ({
+    browser,
+  }) => {
+    // RT-FS-02, ADR 0064: Carol and Dave both lose their wallets. Dave still sits in the base of
+    // the vote about Carol, and Bob is away, so quorum never comes. When the window ends the
+    // votes cast decide (Alice's yes), so Carol goes dormant instead of the vote expiring.
+    const alice = await asWallet(browser, ACCOUNTS.alice);
+    const fs = await createCircle(alice, {
+      name: `Dormant quorum ${Date.now() % 100000}`,
+      dormantAfter: 1,
+      founders: [ACCOUNTS.bob, ACCOUNTS.carol, ACCOUNTS.dave],
+    });
+    await vaultWrite(fs, ACCOUNTS.bob, "acceptInvite");
+    await vaultWrite(fs, ACCOUNTS.carol, "acceptInvite");
+    await vaultWrite(fs, ACCOUNTS.dave, "acceptInvite");
+    await warpToNextMonth(15);
+    await payAllDue(fs, ACCOUNTS.alice);
+    await payAllDue(fs, ACCOUNTS.bob);
+    await vaultSend(fs, ACCOUNTS.alice, "proposeDormant", [ACCOUNTS.carol]);
+    expect(await openDormantOf(fs, ACCOUNTS.carol)).toBeGreaterThan(0n);
+
+    const bob = await asWallet(browser, ACCOUNTS.bob);
+    await bob.goto(`/app/circle/votes/?id=${fs}`);
+    const card = bob.getByRole("article", { name: /Dormant vote about/ });
+    await expect(card.getByTestId("tally")).toContainText("the votes cast decide");
+
+    await increaseTime(Number(await vaultUint(fs, "votingWindow")) + 60);
+    await bob.reload();
+    await expect(card.getByText(/payments pause\. Anyone can record the result/)).toBeVisible();
+    await card.getByRole("button", { name: "Settle the vote" }).click();
+    await expect(bob.getByText(/is now dormant/)).toBeVisible();
+    expect(await openDormantOf(fs, ACCOUNTS.carol)).toBe(0n);
+    // Alice, Bob and Dave (still counted until voted dormant too) are the quorum base.
+    expect(await vaultUint(fs, "voterCount")).toBe(3n);
   });
 });
