@@ -1,7 +1,7 @@
 # Status: where we are and what's left
 
 **Current phase: Phase 4, growth** (Phases 0–2 done; Phase 3 code done, its audit, bug bounty and mainnet deploy are owner/external; the Phase 1 milestone is deferred by the owner). Work lands on `abhijeet`.
-Last updated: 2026-11-16
+Last updated: 2026-11-17
 
 How to use this file:
 
@@ -147,12 +147,14 @@ How to use this file:
 - [x] Landing page: plain-language sections, cut-paper hero, GSAP scroll scene (ADR 0049)
 - [x] Legal pages (draft): `/privacy`, `/terms`, `/risks` in plain words with a "Draft, pending legal review" note; footer Legal row, sign-in agreement line, sitemap, llms.txt; privacy page tested against what the code stores (ADR 0055, S-LEGAL-01..08, `docs/legal/README.md`)
 - [ ] Lawyer review of privacy, terms and risks (checklist in `docs/legal/README.md`), then remove the draft notes
-- [ ] Reminders (Web Push, wallet-keyed)
-- [ ] Circle templates (friends / family / office)
-- [ ] Hindi + Marathi
-- [ ] Onboarding guide (install Core, back up phrase, get AVAX)
+- [x] Reminders (Web Push, wallet-keyed, ADR 0052): indexer cron sends installment, late-fee, interest, vote and money-waiting reminders in UTC stages; SIWE to turn on, device token after; Reminders card per circle and a Settings page; unit S-REM-01..44, E2E S-E2E-33..36. VAPID keys are an owner action
+- [x] Circle templates (friends / family / office / custom) on the create form (ADR 0054)
+- [x] Hindi + Marathi (ADR 0057): typed dictionaries in `src/i18n` (hi and mr load on demand), all of `/app`, sign-in, the checklist and the message catalogue; language picker in the header, sign-in and Settings, saved as `wk.locale`; static `/hi/` and `/mr/` landing, `/start` and `/how-it-works` with hreflang and sitemap entries; Noto Devanagari fonts only for hi/mr; glossary in `docs/i18n.md`; S-I18N-01..24
+- [ ] Native-speaker review of the Hindi and Marathi copy before mainnet (`docs/i18n.md`)
+- [x] Onboarding guide `/start` (install Core, back up phrase, get AVAX) + first-run checklist (ADR 0054)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
 - [x] Dev tools: `pnpm dev:local` (anvil + contracts + app on a PC) and configurable / free E2E ports (`pnpm e2e:isolated`) (ADR 0053)
+- [x] Nominee (backup) wallet built (ADR 0016, 0056): `setNominee`, claim vote at 66%, notice of at least 30 days, payout through the exit queue to the nominee, any member action ends a claim; Backup wallet card, "You are the backup wallet for ...", claim cards on Votes, cancel alert; checklist reads `nomineeOf`; S-NOM-01..16, I-14, S-E2E-50/51; self-review in `docs/redteam/2026-11-16-nominee-review.md`
 
 ## Phase 5: USDC vaults + WealthKart L1
 

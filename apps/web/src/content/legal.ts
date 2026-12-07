@@ -13,7 +13,7 @@ import type { PublicPage } from "./pages";
  * storage key, a third-party request or a new indexer table, update PRIVACY in the same PR.
  */
 
-const UPDATED = "2026-11-16";
+const UPDATED = "2026-11-17";
 
 /** Shown at the top of every legal page until the lawyer review is done. */
 export const DRAFT_NOTE =
@@ -80,7 +80,9 @@ export const PRIVACY: PublicPage = {
             "wagmi.recentConnectorId (local storage): the wallet you used last, which is Core.",
             "wagmi.injected.connected and wagmi.app.core.extension.disconnected (local storage): whether you signed in or out, so the app doesn't reconnect after you sign out.",
             "wk:join:<circle>:<wallet> (session storage): the number of your join request, so you can see the result after a reload. It goes away when you close the tab.",
+            'wk:first-run:<wallet> (local storage): which "Before you start" checklist items you ticked or hid on this device, so the list remembers them.',
             "wk:reminders (local storage), only if you turn on reminders: this device's push address, a device token, your wallet address and the network.",
+            "wk.locale (local storage), only if you pick a language or open a Hindi or Marathi page: the language code (en, hi or mr), so the app opens in that language next time.",
             "App files (the service worker's cache): copies of the app's pages, code and fonts, so it opens without a connection. They hold no personal data.",
           ],
         },
@@ -117,9 +119,11 @@ export const PRIVACY: PublicPage = {
           kind: "list",
           items: [
             "To turn them on you sign a message in your wallet. That proves the address is yours. It is not a transaction and costs nothing.",
-            "Stored in the indexer's database: the push endpoint your browser gives us, two public keys used to encrypt the message, a hash of a device token, your wallet address, the circles and kinds of reminder you chose, and a log of sent reminders so none goes out twice. Log entries are deleted after 120 days.",
-            "Each reminder travels through your browser maker's push service (Google for Chrome, Mozilla for Firefox, Apple for Safari). They see that a message went to your device; the text itself is encrypted.",
-            "To delete it, turn reminders off in the app. That removes this device's record straight away. If you block notifications or uninstall the app instead, the push service refuses the next reminder and we delete the record then.",
+            "Stored in the indexer's Cloudflare D1 database, keyed by your wallet address: for each device, the push endpoint your browser gives us, two public keys used to encrypt the message and a hash of a device token (the token itself stays on your device); for each circle, which kinds of reminder you chose; and a log of which reminders went out, so none goes out twice. Log entries are deleted after 120 days.",
+            "At most 5 devices per wallet. Turning reminders on for a sixth replaces the oldest one.",
+            "To stop abuse we count requests: per wallet, per device and per hash of your IP address (never the address itself). We also keep the one-time code from each signed message until it expires, at most 10 minutes. Counters are deleted within 2 days.",
+            "Each reminder travels through your browser maker's push service (Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge on Windows). They see that a message went to your device; the text itself is encrypted.",
+            "To delete it, turn reminders off in the app. That removes this device's record straight away. When the last device of a wallet goes, its circle choices and its reminder log are deleted too. If you block notifications or uninstall the app instead, the push service refuses the next reminder and we delete the record then.",
           ],
         },
       ],
@@ -444,7 +448,8 @@ export const RISKS: PublicPage = {
         {
           kind: "list",
           items: [
-            "You can name a nominee wallet that can claim your share after a member vote and a notice period.",
+            "You can name a backup wallet in each circle. If you are marked dormant, it can ask for your share; the members vote, and after a notice of at least 30 days the share is paid to it. You can cancel before then. Without one, a lost wallet's share stays locked.",
+            "A backup wallet you name gets your whole share if the vote passes and you don't cancel in time. Pick someone you trust and keep the address right.",
             "Anyone who gets your recovery phrase can act as you: pay, vote, borrow up to your limit, or leave and take your share.",
           ],
         },
