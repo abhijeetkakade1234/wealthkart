@@ -72,6 +72,8 @@ On `main`: the same, plus a production deploy of `apps/web` to Cloudflare Pages.
 
 `pnpm dev:local` (root) starts anvil, deploys the factory, libraries and faucet test USDT like the E2E setup, gives the anvil test wallets test USDT, writes `apps/web/.env.local` and runs `next dev`; add `--indexer` for the indexer Worker and `--fund 0x...` for your own wallet. Ctrl+C stops everything and removes the generated `.env.local`. Details in `apps/web/README.md`.
 
+`pnpm rehearse:fuji` (root) rehearses the Fuji deploy on a fork of Fuji with the deploy workflows' own scripts (`packages/contracts/scripts/deploy.mjs`, `workers/indexer/scripts/check-deploy-config.mjs`), the indexer, a Pages-style build and a Playwright smoke, then prints a checklist; also a manual workflow, "Rehearse Fuji deploy" (ADR 0061, `docs/deploy.md` step 0).
+
 Set the variable per environment in the Pages project (Settings, Environment variables: Production and Preview). Going live is changing Production to `mainnet` and redeploying `main`.
 Nightly: deep invariant runs, Fuji fork tests, dependency audit.
 Contract deploys: **manual workflow** with environment approval (Fuji / mainnet), verify on Snowtrace, write the address to `packages/contracts/deployments/<chain>.json`, sdk picks it up.

@@ -22,6 +22,7 @@ How it works: `playwright.config.ts` starts a local **anvil** chain that uses Fu
 | `support/push.ts`         | Reminders: mocked notification permission and `PushManager`, real P-256 device keys, a fake push service on 127.0.0.1                                                              |
 | `serve.mjs`               | Dependency-free static server that mirrors Cloudflare Pages routing                                                                                                                |
 | `support/phone.ts`        | Core on your phone (ADR 0060): dummy project id, `stubWalletConnect` answers the relay WebSocket                                                                                   |
+| `rehearsal.e2e.ts`        | Fuji rehearsal smoke (S-REH-01..08, tag `@rehearsal`), run only by `pnpm rehearse:fuji` with `../playwright.rehearsal.config.ts`; the default config skips it                      |
 
 Run: `FOUNDRY_DIR=/d/tools/foundry pnpm --filter @wealthkart/web e2e` (after `forge build` in `packages/contracts`). Browsers live in `PLAYWRIGHT_BROWSERS_PATH` (D:\tools\ms-playwright on the dev machine). Tests share one chain and run in order: each one creates its own circle, and chain time only moves forward. Reminders (ADR 0052): `playwright.config.ts` makes a VAPID key pair per run and passes it to the web build and the local indexer, with the configured web port as the only site allowed to sign.
 
@@ -34,3 +35,5 @@ E2E_PORTS=auto pnpm --filter @wealthkart/web e2e       # same, picked inside the
 ```
 
 `e2e:isolated` prints the ports it chose. The static build still goes to `apps/web/out`, so two runs need two worktrees, not two terminals in one.
+
+**Fuji rehearsal (ADR 0061).** `rehearsal.e2e.ts` is not part of `pnpm e2e`. `pnpm rehearse:fuji` (repo root) deploys with the real forge script on a fork of Fuji, starts the indexer from a filled copy of `wrangler.toml`, builds the site like Pages and then runs it with `playwright.rehearsal.config.ts` (no web servers of its own). The factory address there isn't the fixed local one, so `support/env.ts` takes `E2E_FACTORY_ADDRESS`.

@@ -268,6 +268,11 @@ Known gaps:
 - S-USDT-11 "Get test USDT" shows only when the build isn't mainnet, it targets chain 43113, the factory has a USDT and that token answers `MINT_CAP()` > 0; one tap asks for 1,000 USDT or the cap if lower (ADR 0053)
 - S-USDT-12 C-Chain fork, opt-in with `AVAX_FORK_RPC` (ADR 0059): a fresh address approves 52 USDt to a spender, then 75 (non-zero to non-zero), then 1, then 0 on the real USDt `0x9702…A8c7`; every approve succeeds and `allowance` follows. Without the env var the test is skipped. If it ever fails, the app must approve 0 first when the allowance is non-zero and too small
 - S-DEPLOY-01 `DeployFactory.s.sol` on chain 43114 (RT-USDT-06, ADR 0050) → reverts without `CONFIRM_MAINNET=yes`, with a USDT other than C-Chain USDt, or with the mock token
+- S-DEPLOY-02 The indexer deploy check (`workers/indexer/scripts/check-deploy-config.mjs`, run by the workflow and the rehearsal, ADR 0061) refuses the committed `wrangler.toml` for fuji and mainnet, naming `database_id`, `FACTORY` and `FROM_BLOCK`
+- S-DEPLOY-03 Filling the fuji section as docs/deploy.md step 3 says passes the check; mainnet stays refused; nothing else in the file changes
+- S-DEPLOY-04 `FROM_BLOCK = "0"` is refused even when the database id and factory are filled
+- S-DEPLOY-05 The mainnet section is read only up to `[env.e2e]`, so the e2e section's values never count
+- S-DEPLOY-06 A malformed factory address and an unknown network are refused
 
 ### Analytics and activity (S-ACT)
 
@@ -494,6 +499,22 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-52 On a computer, sign-in shows "Use Core on your phone" (under Connect Core with the extension, under Get Core without); nothing goes to WalletConnect before the tap; tapping shows a QR code, "Waiting for Core", a 5-minute countdown and the relay note, still on one screen; Cancel returns and a second try gets a fresh code; after 5 minutes the code says it expired and offers a new one; a build without a project id has no phone option. The relay is stubbed in the page
 - S-E2E-53 On a phone browser the phone option leads; tapping it shows "Open Core" with a `core://wc?uri=` link carrying a real pairing uri and no QR; Cancel returns
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
+
+### Fuji deploy rehearsal (S-REH, ADR 0061)
+
+`pnpm rehearse:fuji`: anvil forks Fuji, the workflow's deploy script and indexer settings check run, the indexer starts from a filled copy of `wrangler.toml`, and the site is built like Pages. Then `apps/web/e2e/rehearsal.e2e.ts` runs (not part of `pnpm e2e`).
+
+- S-REH-01 The Fuji build signs in with Core; no wrong-network message or switch button; the indexer reports chain 43113
+- S-REH-02 An AVAX circle is created on the forge-deployed factory; a second wallet opens the circle link and accepts its founder invite; the circle shows 3 members
+- S-REH-03 Next month each member pays the installment (one from the Pay page)
+- S-REH-04 A 0.5 AVAX loan request is voted yes from two other wallets on the Votes page; exactly 0.5 AVAX reaches the borrower and the loan panel shows it
+- S-REH-05 A member asks to leave and sees the notice period
+- S-REH-06 A USDT circle on the deploy's faucet token: **Get test USDT** adds 1,000 test USDT and the member pays exactly 50.00 USDT (approve, then pay)
+- S-REH-07 The indexer, started at `FROM_BLOCK` with `CONFIRMATIONS = 1`, catches up to the tip; it knows the circle; the activity feed lists 3 joins, 3 on-time payments and the loan with testnet Snowtrace links
+- S-REH-08 `/v1/health` says push is on and the circle page offers "Turn on reminders" (the VAPID key reached the build)
+- S-REH-20 The deployment JSON check needs a non-zero factory, a numeric `fromBlock` above 0, the faucet USDT on Fuji and C-Chain USDt or none on mainnet
+- S-REH-21 The temp `wrangler.toml` keeps the filled values, points `main` and `migrations_dir` at the real Worker and sets only the top section's VAPID public key
+- S-REH-22 Playwright's JSON report becomes one checklist line per smoke test, with the error and locator when it failed
 
 ## Gates in CI
 

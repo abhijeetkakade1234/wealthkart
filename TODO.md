@@ -54,6 +54,7 @@ Last updated: 2026-12-07
 - [ ] Re-run the USDt fork test (`AVAX_FORK_RPC=... forge test --match-path test/AvalancheUsdtApprove.fork.t.sol`) before mainnet and after any USDt upgrade
 - [x] `pnpm dev:local`: one command for anvil + contracts + app on a PC (ADR 0053)
 - [x] Configurable E2E ports so parallel runs can't clash (`pnpm e2e:isolated`, ADR 0053)
+- [x] `pnpm rehearse:fuji`: the whole Fuji deploy rehearsed on a fork of Fuji, with a pass/fail checklist (ADR 0061)
 
 ## Owner actions (saved for after all phases are coded)
 
@@ -63,7 +64,7 @@ Step-by-step for the Fuji ones: [docs/deploy.md](docs/deploy.md).
 - [ ] Deploy the indexer: create the D1 database, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, run **Deploy indexer**, set `NEXT_PUBLIC_INDEXER_URL`
 - [ ] Reminders: `pnpm --filter @wealthkart/indexer vapid:keys`, public key in `workers/indexer/wrangler.toml` and the Pages variable `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `wrangler secret put VAPID_PRIVATE_KEY` (own pair for `--env mainnet`), check `APP_DOMAINS` is the real domain
 - [ ] Merge `abhijeet` → `dev` → `main` (ongoing): https://github.com/abhijeetkakade1234/wealthkart/compare/dev...abhijeet
-- [ ] Fuji deploy: GitHub environment `fuji` with `DEPLOYER_PRIVATE_KEY`, faucet AVAX, run the deploy workflow
+- [ ] Fuji deploy: run `pnpm rehearse:fuji` first (docs/deploy.md step 0), then GitHub environment `fuji` with `DEPLOYER_PRIVATE_KEY`, faucet AVAX, run the deploy workflow
 - [ ] Branch protection on `main` and `dev`
 - [ ] Reown project id for "Use Core on your phone" (ADR 0060): create a free AppKit project at cloud.reown.com, add the production, `wealthkart.pages.dev` and `dev.wealthkart.pages.dev` domains to its allowlist, set `NEXT_PUBLIC_WC_PROJECT_ID` for both Pages environments. **Required**: deployed builds fail without it ([docs/deploy.md](docs/deploy.md) step 6)
 - [ ] Commission the illustrator (the landing hero is still the placeholder piece)

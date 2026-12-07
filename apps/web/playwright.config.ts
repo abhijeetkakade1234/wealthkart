@@ -52,6 +52,8 @@ const VAPID = {
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts",
+  // The Fuji rehearsal smoke runs only from `pnpm rehearse:fuji` (playwright.rehearsal.config.ts).
+  testIgnore: "**/rehearsal.e2e.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
