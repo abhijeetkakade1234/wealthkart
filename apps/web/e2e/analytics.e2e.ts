@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Address } from "viem";
 
-import { warpToDayThisMonth, warpToNextMonth } from "./support/chain";
+import { chainNow, warpToDayThisMonth, warpToNextMonth } from "./support/chain";
 import { ACCOUNTS } from "./support/env";
 import { asWallet, createCircle, payAllDue, vaultWrite } from "./support/vault";
 
@@ -17,6 +17,9 @@ test("S-E2E-15 the circle page charts the money and shows who paid on time, late
   browser,
 }) => {
   const alice = await asWallet(browser, ACCOUNTS.alice);
+  // Create after the due day (10th) so the first installment is next month (RT-09). Created on
+  // or before it, this month would be owed too and the counts below would depend on the date.
+  if (new Date((await chainNow()) * 1000).getUTCDate() <= 10) await warpToDayThisMonth(15);
   circle = await createCircle(alice, {
     name: `Charts E2E ${Date.now() % 100000}`,
     founders: [ACCOUNTS.bob],
