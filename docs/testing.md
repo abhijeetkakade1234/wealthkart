@@ -275,6 +275,7 @@ Known gaps:
 - S-ACT-03 Heatmap squares: before joining, on time, late, paid after a holiday, missed (holiday months only after the next due moment), due, upcoming, dormant (between dormant and wake)
 - S-ACT-05 Activity feed: every known event becomes one plain sentence, newest first; join and dormant votes name who they're about; filter by type; search names, addresses and tx hashes
 - S-ACT-04 Event reading: lifetime split into RPC-sized block ranges; very old circles keep the newest chunks and say so; only known events are used
+- S-ACT-06 Backup wallet events read as plain sentences: naming or removing a backup wallet, the claim, votes on it (whose share), the result (a pass told once), a cancel and the payout; searchable by the backup wallet's address (ADR 0058)
 
 ### Indexer (S-IDX)
 
@@ -285,6 +286,9 @@ Known gaps:
 - S-IDX-05 RPC down: answers from what is already indexed
 - S-IDX-06 App client: revives bigints, pages through, ignores logs past the first page's cursor, ignores an indexer on another chain
 - S-IDX-07 D1 soft size limit: the indexer stops storing new events and its cursor, `/v1/health` reports `full` and the size; no limit keeps indexing
+- S-IDX-08 Backup wallet events (`NomineeSet`, `NomineeClaimRequested`, `NomineeClaimApproved`, `NomineeClaimCancelled`, `NomineePaid`, ADR 0056) logged by a circle are decoded by the real viem reader, stored and served by the API with their arguments (ADR 0058)
+- S-IDX-09 The monitor reads 200 circles (AVAX and USDT) in 4 Multicall3 `aggregate3` calls; a circle whose calls revert (or whose token balance can't be read) gets an `unreadable` alert while the others are checked; a circle without `asset()` counts as AVAX; alerts resolve once fixed; an RPC that is down skips the batch without alerts; a short budget checks one batch and the next run carries on (ADR 0058)
+- S-IDX-10 One subrequest budget per cron run (45): the counted fetch refuses past the limit; a far-behind catch-up stops inside its share and resumes next minute; a run with 200 circles, a long catch-up and 10 wallets x 3 devices of reminders stays under 45 and sends the rest next minute (ADR 0058)
 - S-NET-01 the network comes from the environment: empty or `fuji` is Fuji, `mainnet` is Avalanche, any other value fails the build (ADR 0051)
 
 ### Reminders (S-REM, ADR 0052)
@@ -478,7 +482,7 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-34 The circle page's Reminders card turns reminders on for that circle; switching "Votes waiting for you" off survives a reload while the others stay on
 - S-E2E-35 Notifications blocked, a browser without Web Push and iPhone Safari outside the Home Screen each show what to do instead of a broken button; saying no at the browser prompt leaves reminders off with a plain note
 - S-E2E-36 When the push service says a device is gone (410), the test button says so and the card is back to "Turn on reminders"
-- S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
+- S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. The activity page, searched by the backup wallet's address, shows naming, the claim, the pass and the payout in plain words (read through the indexer, ADR 0058). A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
 - S-E2E-51 A dormant member who is fine sees "Someone asked for your share", can't change the backup wallet while it runs, cancels the claim, and is no longer dormant
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
 

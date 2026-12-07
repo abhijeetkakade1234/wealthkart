@@ -1,7 +1,7 @@
 # Status: where we are and what's left
 
 **Current phase: Phase 4, growth** (Phases 0–2 done; Phase 3 code done, its audit, bug bounty and mainnet deploy are owner/external; the Phase 1 milestone is deferred by the owner). Work lands on `abhijeet`.
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 How to use this file:
 
@@ -155,6 +155,7 @@ How to use this file:
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
 - [x] Dev tools: `pnpm dev:local` (anvil + contracts + app on a PC) and configurable / free E2E ports (`pnpm e2e:isolated`) (ADR 0053)
 - [x] Nominee (backup) wallet built (ADR 0016, 0056): `setNominee`, claim vote at 66%, notice of at least 30 days, payout through the exit queue to the nominee, any member action ends a claim; Backup wallet card, "You are the backup wallet for ...", claim cards on Votes, cancel alert; checklist reads `nomineeOf`; S-NOM-01..16, I-14, S-E2E-50/51; self-review in `docs/redteam/2026-11-16-nominee-review.md`
+- [x] Backup wallet events in the activity feed (en/hi/mr) and covered in the indexer; monitor reads batched with Multicall3 (200 circles = 4 requests, failing circle reported); one 45-subrequest budget per cron run across catch-up, monitor, webhook and reminders (ADR 0058); S-IDX-08..10, S-ACT-06, S-E2E-50 checks the feed
 
 ## Phase 5: USDC vaults + WealthKart L1
 
