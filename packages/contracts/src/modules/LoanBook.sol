@@ -145,6 +145,11 @@ library LoanBook {
     uint256 internal constant TENORS = 3;
     /// @dev Shortest vote on a medical loan (RT-19). Medical votes run half the normal window.
     uint32 internal constant MIN_MEDICAL_WINDOW = 1 hours;
+    /// @dev Months a loan may stay in default before anyone can settle it with no vote (ADR
+    ///      0062, RT-FS-01). Frozen members count in every quorum base but can't vote, so two
+    ///      defaults could otherwise block every settle forever and leave exits waiting for cash
+    ///      that only a settle can account for.
+    uint256 internal constant SETTLE_GRACE_MONTHS = 3;
 
     // ------------------------------------------------------------------ events
 
@@ -283,7 +288,8 @@ library LoanBook {
 
     /// @notice Propose using a defaulted borrower's shares, then the guarantor's, to repay the
     ///         loan (ADR 0009). The proposer's yes is counted. The borrower and guarantor can't
-    ///         vote. Once the circle is dissolved, anyone settles it at once with no vote.
+    ///         vote. Once the circle is dissolved, or the loan has stayed in default for
+    ///         `SETTLE_GRACE_MONTHS` months, anyone settles it at once with no vote (ADR 0062).
     function proposeSettle(
         Store storage s,
         Membership.Store storage m,
@@ -296,9 +302,11 @@ library LoanBook {
         if (!ln.defaulted) revert NotInDefault(borrower);
         uint256 open = s.settleOf[borrower];
         if (open != 0) revert SettleOpen(open);
-        if (led.dissolved) {
+        if (led.dissolved || _period() >= uint256(ln.defaultPeriod) + SETTLE_GRACE_MONTHS) {
             // Winding down (LOAN-02, GOV-06): nobody pays installments any more, so nobody stays
-            // a voter. A defaulted loan is settled at once, by anyone, with no vote; returns 0.
+            // a voter. And a default left uncured for SETTLE_GRACE_MONTHS (RT-FS-01, ADR 0062):
+            // frozen members still count in quorum but can't vote, so a vote may never pass.
+            // Either way the loan is settled at once, by anyone, with no vote; returns 0.
             _settle(s, m, led, c, borrower);
             return 0;
         }

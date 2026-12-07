@@ -434,7 +434,9 @@ contract CircleVault is ReentrancyGuardTransient {
     }
 
     /// @notice Propose using a defaulted borrower's shares (then the guarantor's) to repay.
-    /// @return id The settle request id.
+    ///         After a dissolve, or once the default is `SETTLE_GRACE_MONTHS` old, anyone
+    ///         settles it at once with no vote (ADR 0062).
+    /// @return id The settle request id, or 0 when settled at once.
     function proposeSettle(address borrower) external nonReentrant returns (uint256 id) {
         _syncRules();
         return _loans.proposeSettle(_m, _ledger, _rules, _loanCtx(), borrower);
