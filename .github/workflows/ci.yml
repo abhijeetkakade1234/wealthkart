@@ -26,6 +26,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm turbo run lint typecheck test build --filter=!@wealthkart/contracts
+        env:
+          # Not deployed; a deployed build needs the real Reown id (ADR 0060).
+          NEXT_PUBLIC_WC_PROJECT_ID: ci-build-not-deployed
 
   contracts:
     name: Contracts (Foundry)
@@ -80,6 +83,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @wealthkart/web build
+        env:
+          NEXT_PUBLIC_WC_PROJECT_ID: ci-build-not-deployed
       - name: Run Lighthouse against the static export
         working-directory: apps/web
         run: npx -y @lhci/cli@0.14.0 autorun

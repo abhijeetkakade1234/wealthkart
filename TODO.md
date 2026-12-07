@@ -48,6 +48,7 @@ Last updated: 2026-12-07
 - [x] Backup wallet steps in the activity feed; indexer cron stays under the free tier's 50 requests a run, monitor reads batched with Multicall3 (ADR 0058)
 - [x] Free space in the vault (now 23,103 B after the nominee wallet, 1,473 B left under 24 KB)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
+- [x] Sign in with Core on your phone through WalletConnect, Core only, loaded on tap (ADR 0060)
 - [x] E2E for USDT loans (pay interest, repay) and the approve retry (S-E2E-27/28, ADR 0059)
 - [x] Confirm on a fork that Avalanche USDt allows re-approving over a non-zero allowance: it does (S-USDT-12, ADR 0059)
 - [ ] Re-run the USDt fork test (`AVAX_FORK_RPC=... forge test --match-path test/AvalancheUsdtApprove.fork.t.sol`) before mainnet and after any USDt upgrade
@@ -64,7 +65,7 @@ Step-by-step for the Fuji ones: [docs/deploy.md](docs/deploy.md).
 - [ ] Merge `abhijeet` → `dev` → `main` (ongoing): https://github.com/abhijeetkakade1234/wealthkart/compare/dev...abhijeet
 - [ ] Fuji deploy: GitHub environment `fuji` with `DEPLOYER_PRIVATE_KEY`, faucet AVAX, run the deploy workflow
 - [ ] Branch protection on `main` and `dev`
-- [ ] Reown project id (WalletConnect for Core mobile)
+- [ ] Reown project id for "Use Core on your phone" (ADR 0060): create a free AppKit project at cloud.reown.com, add the production, `wealthkart.pages.dev` and `dev.wealthkart.pages.dev` domains to its allowlist, set `NEXT_PUBLIC_WC_PROJECT_ID` for both Pages environments. **Required**: deployed builds fail without it ([docs/deploy.md](docs/deploy.md) step 6)
 - [ ] Commission the illustrator (the landing hero is still the placeholder piece)
 - [x] Cloudflare Pages builds only `main` (Production) and `dev` (Preview)
 - [ ] Set `NEXT_PUBLIC_NETWORK=fuji` for both Pages environments (Production switches to `mainnet` after the audit)

@@ -6,6 +6,7 @@
 **Key files**
 
 - `login-screen.tsx`: the split layout and the action for each wallet state (no Core, signed out, connecting, wrong network); sends you on once the wallet is ready
+- `phone-connect.tsx`: "Use Core on your phone" (ADR 0060): the entry button and the panel for each step (preparing, waiting with a QR on computers or an Open Core link on phones, expired, failed, done) with Cancel and a 5-minute countdown
 - `paper-circle.tsx`: hero art, pieces on a ring with a staggered drop-in (still under reduced motion)
 - `safe-next.ts`: `safeNext` / `loginHref`, the return path after sign-in; only `/app/...` paths are allowed (open-redirect guard)
 - `__tests__/`: unit tests

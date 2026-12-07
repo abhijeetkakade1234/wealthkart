@@ -17,6 +17,7 @@
     "dev:local": "node scripts/dev-local.mjs"
   },
   "dependencies": {
+    "@paulmillr/qr": "0.2.1",
     "@tanstack/react-query": "^5.107.1",
     "@wealthkart/rules": "workspace:*",
     "@wealthkart/sdk": "workspace:*",

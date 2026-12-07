@@ -76,7 +76,7 @@ How to use this file:
 - [x] Public pages: how-it-works, faq, rules, security (typed content in `src/content`, ADR 0027)
 - [x] Lighthouse budget in CI for public pages (docs/seo.md §2)
 - [x] Core Wallet connect (EIP-6963), Fuji network switch, access gate
-- [ ] WalletConnect for Core mobile (needs a Reown project id); Core's in-app browser works already
+- [x] WalletConnect for Core mobile: "Use Core on your phone" on sign-in, own QR on computers, `core://` link on phones, loaded on tap; `NEXT_PUBLIC_WC_PROJECT_ID` required for deployed builds (ADR 0060). Owner: create the Reown project and set the id
 - [x] App shell: top bar, sidebar, bottom nav, page header, portfolio empty state
 - [x] Circle pages: create, overview (members table, URL pagination), pay + holiday, UTC countdown
 - [x] Circle switcher dropdown in the top bar

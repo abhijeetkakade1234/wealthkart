@@ -29,6 +29,7 @@
 - `use-reminders.ts`: reminder state for this device (`loading` ... `on`), turn on/off, per-circle settings, test push
 - `use-tx.ts`: confirm, sending, confirmed or failed for one transaction (keeps the failure code for retries)
 - `safe-call.ts`, `toast.ts`, `utils.ts`: safe async wrapper, toasts, `cn()`
-- `wagmi.ts`: Core-only wallet config; `TARGET_CHAIN` from `NEXT_PUBLIC_NETWORK` (`fuji` default, or `mainnet`, ADR 0051); `NEXT_PUBLIC_RPC_URL` override for local chains
+- `phone-wallet.ts`: Core on your phone (ADR 0060): `corePhone()`, a wagmi connector that loads WalletConnect only when used; `WC_PROJECT_ID`, `coreDeepLink`, `isPhoneDevice`, `formatCountdown`. `phone-wallet-load.ts` is the lazily loaded part (wagmi's walletConnect through the alias in next.config.ts)
+- `wagmi.ts`: Core-only wallet config (`connectorsFor`: the extension, plus Core on your phone with a project id); `TARGET_CHAIN` from `NEXT_PUBLIC_NETWORK` (`fuji` default, or `mainnet`, ADR 0051); `NEXT_PUBLIC_RPC_URL` override for local chains
 - `seo/`: metadata, JSON-LD, llms and OG helpers (own README)
 - `__tests__/`: unit tests

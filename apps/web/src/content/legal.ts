@@ -13,7 +13,7 @@ import type { PublicPage } from "./pages";
  * storage key, a third-party request or a new indexer table, update PRIVACY in the same PR.
  */
 
-const UPDATED = "2026-11-17";
+const UPDATED = "2026-12-07";
 
 /** Shown at the top of every legal page until the lawyer review is done. */
 export const DRAFT_NOTE =
@@ -77,8 +77,9 @@ export const PRIVACY: PublicPage = {
           kind: "list",
           items: [
             "wagmi.store (local storage): your connected wallet address, the network and which wallet you used, so you stay signed in.",
-            "wagmi.recentConnectorId (local storage): the wallet you used last, which is Core.",
+            "wagmi.recentConnectorId (local storage): the wallet you used last: the Core extension or Core on your phone.",
             "wagmi.injected.connected and wagmi.app.core.extension.disconnected (local storage): whether you signed in or out, so the app doesn't reconnect after you sign out.",
+            "Only if you sign in with Core on your phone: wagmi.walletConnect.connected and wagmi.walletConnect.requestedChains (local storage), so the app reconnects to your phone after a reload and asks for the right network; and WalletConnect's own wc@2:* keys and wc_storage_version in the IndexedDB database WALLET_CONNECT_V2_INDEXED_DB (local storage if your browser has no IndexedDB), which hold the encrypted link to your phone. Signing out deletes the link.",
             "wk:join:<circle>:<wallet> (session storage): the number of your join request, so you can see the result after a reload. It goes away when you close the tab.",
             'wk:first-run:<wallet> (local storage): which "Before you start" checklist items you ticked or hid on this device, so the list remembers them.',
             "wk:reminders (local storage), only if you turn on reminders: this device's push address, a device token, your wallet address and the network.",
@@ -158,7 +159,7 @@ export const PRIVACY: PublicPage = {
             "Core Wallet, also made by Ava Labs, talks to its own servers.",
             "Snowtrace links open a third-party block explorer.",
             "Fonts are served from our own site, not from Google.",
-            "Today the app connects to Core through the browser extension or Core's in-app browser. When we add Core's phone app through WalletConnect, run by Reown, the connection will pass through Reown's relay servers, and we will update this page before that ships.",
+            "If you sign in with Core on your phone, the app and your phone talk through WalletConnect's relay servers (relay.walletconnect.org), run by Reown, and WalletConnect's verify service checks that the request really comes from this site. The relay sees your IP address, that this site is talking to a wallet, and your wallet address and network once you connect. Messages between the app and your phone are encrypted end to end, so the relay can't read or change what you sign, and it never sees your keys. Reown's privacy policy applies to it. Nothing goes to WalletConnect until you tap Use Core on your phone.",
           ],
         },
       ],

@@ -28,6 +28,7 @@ Done:
 - Backup wallet (nominee, ADR 0016 and 0056): a member names one wallet that can ask for their share after they go dormant; the circle votes, a notice of at least 30 days runs, and the member can cancel until it is paid
 - Backup wallet steps show in the circle's activity feed in all three languages; the indexer's every-minute run stays inside the free tier's request limit and checks up to 200 circles a minute (ADR 0058)
 
+- Sign in with Core on your phone (ADR 0060): a QR code on computers, a direct link into the Core app on phones, through WalletConnect, loaded only when tapped
 - Hindi and Marathi (ADR 0057): every app screen, sign-in and the checklist, switchable in the header or Settings and remembered on the device; the landing page, `/start` and `/how-it-works` also at `/hi/` and `/mr/` for search engines
 
 Left:

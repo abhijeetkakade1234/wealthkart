@@ -32,6 +32,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@paulmillr/qr':
+        specifier: 0.2.1
+        version: 0.2.1
       '@tanstack/react-query':
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.1.0)

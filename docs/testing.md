@@ -383,6 +383,10 @@ Worker tests in `workers/indexer/test/push-*.test.ts` (D1 on node:sqlite); app t
 - S-WEB-61 One stake, one loan (ADR 0043): borrowers with a live request or loan and guarantors who accepted one are tied, so the guarantor picker leaves them out and a guarantor can't ask; asking is also refused while you've asked to leave; a loan's own `defaultAfter` decides when it can be marked as defaulted
 - S-WEB-62 Circle asset helpers (ADR 0046): `vault.asset()` zero = AVAX/18 decimals, else USDT/6; amounts format, parse (extra decimals refused) and chart in the right unit; loan, rule and CSV text name the circle's asset
 - S-WEB-63 Create form (ADR 0045, 0046): AVAX by default with a cap of 12; USDT parses 6 decimals and sends `asset = 1`; caps 2 and 51 refused, 3 and 50 accepted, a note above 20; more starting members than the cap refused
+- S-WEB-64 Core on your phone (ADR 0060): the WalletConnect connector exists only with `NEXT_PUBLIC_WC_PROJECT_ID`; blank counts as unset
+- S-WEB-65 The phone path is Core only: no WalletConnect modal or wallet list, no telemetry, `core://wc?uri=` deep link with the pairing uri encoded, phones (and iPads that say Mac) get the link, computers the QR
+- S-WEB-66 WalletConnect code loads only when used: page-load checks answer without loading it; connect loads it with the target chain and remembers the session; reload restores it and forgets a session Core no longer has; Cancel and expiry stop a waiting pairing and drop the proposal; disconnect and a phone-side end clear the flag
+- S-WEB-67 A Fuji or mainnet build stops with a plain message when a required setting (`NEXT_PUBLIC_WC_PROJECT_ID`) is missing; local builds against anvil are exempt
 
 ### Landing page (S-LAND)
 
@@ -487,6 +491,8 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-36 When the push service says a device is gone (410), the test button says so and the card is back to "Turn on reminders"
 - S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. The activity page, searched by the backup wallet's address, shows naming, the claim, the pass and the payout in plain words (read through the indexer, ADR 0058). A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
 - S-E2E-51 A dormant member who is fine sees "Someone asked for your share", can't change the backup wallet while it runs, cancels the claim, and is no longer dormant
+- S-E2E-52 On a computer, sign-in shows "Use Core on your phone" (under Connect Core with the extension, under Get Core without); nothing goes to WalletConnect before the tap; tapping shows a QR code, "Waiting for Core", a 5-minute countdown and the relay note, still on one screen; Cancel returns and a second try gets a fresh code; after 5 minutes the code says it expired and offers a new one; a build without a project id has no phone option. The relay is stubbed in the page
+- S-E2E-53 On a phone browser the phone option leads; tapping it shows "Open Core" with a `core://wc?uri=` link carrying a real pairing uri and no QR; Cancel returns
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
 
 ## Gates in CI

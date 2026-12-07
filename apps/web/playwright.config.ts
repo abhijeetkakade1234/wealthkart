@@ -11,6 +11,7 @@ import {
   INDEXER_URL,
   WEB_PORT,
 } from "./e2e/support/env";
+import { E2E_WC_PROJECT_ID } from "./e2e/support/phone";
 import { foundryBin } from "./e2e/support/local-chain.cjs";
 
 /**
@@ -97,6 +98,8 @@ export default defineConfig({
         NEXT_PUBLIC_FACTORY_OVERRIDE: FACTORY_ADDRESS,
         NEXT_PUBLIC_INDEXER_URL: INDEXER_URL,
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: VAPID.publicKey,
+        // A dummy Reown id so "Use Core on your phone" shows; the relay is stubbed (ADR 0060).
+        NEXT_PUBLIC_WC_PROJECT_ID: E2E_WC_PROJECT_ID,
       },
     },
   ],
