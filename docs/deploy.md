@@ -78,7 +78,17 @@ Recommended: in Cloudflare **Security → WAF → Rate limiting rules**, add a r
 | `NEXT_PUBLIC_NETWORK`          | `fuji`                               |
 | `NEXT_PUBLIC_INDEXER_URL`      | the Worker URL from step 5           |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the public key from step 4 (if done) |
+| `NEXT_PUBLIC_WC_PROJECT_ID`    | the Reown project id (required)      |
 | `NODE_VERSION`                 | `22`                                 |
+
+**Core on your phone (required, ADR 0060).** `NEXT_PUBLIC_WC_PROJECT_ID` lets members sign in from a phone's normal browser with the Core app. The build stops with "missing required settings" until it is set. To get one:
+
+1. Sign in at [cloud.reown.com](https://cloud.reown.com) (free plan) and create a project for the app side (**AppKit**), named WealthKart. We use only its project id, not AppKit itself.
+2. Copy its **Project ID** into `NEXT_PUBLIC_WC_PROJECT_ID` for Production and Preview.
+3. In the project's domain allowlist add every address the site is served from: the production domain, `wealthkart.pages.dev` and the preview address (`dev.wealthkart.pages.dev`). Reown refuses connections from domains that aren't on the list.
+4. After redeploying, open `/login/` on a laptop, tap **Use Core on your phone** and scan the code with Core (on Fuji). On a phone, the button opens Core directly.
+
+The project id ships in the page, so it isn't a secret; the allowlist is what stops other sites from using it.
 
 Build settings: build command `pnpm install --frozen-lockfile && pnpm --filter @wealthkart/web build`, output directory `apps/web/out`.
 

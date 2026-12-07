@@ -3,7 +3,7 @@
 Where WealthKart is, phase by phase. The open items for right now are in [TODO.md](TODO.md).
 Every task with its tick box is in [docs/STATUS.md](docs/STATUS.md); what each phase is for is in [PLAN.md](PLAN.md) §5.
 
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 | Phase | What it delivers                                                                   | Status                                                                                                                                                                                                         |
 | ----- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,6 +27,7 @@ Done:
 - Reminders on your phone or computer (Web Push): an installment due in 3 days, tomorrow or today, a late fee about to start, loan interest, a vote waiting for you, money ready to collect. Keyed by wallet only, one signature to turn on, switches per circle, times in UTC with your own time added (ADR 0052)
 - Backup wallet (nominee, ADR 0016 and 0056): a member names one wallet that can ask for their share after they go dormant; the circle votes, a notice of at least 30 days runs, and the member can cancel until it is paid
 
+- Sign in with Core on your phone (ADR 0060): a QR code on computers, a direct link into the Core app on phones, through WalletConnect, loaded only when tapped
 - Hindi and Marathi (ADR 0057): every app screen, sign-in and the checklist, switchable in the header or Settings and remembered on the device; the landing page, `/start` and `/how-it-works` also at `/hi/` and `/mr/` for search engines
 
 Left:

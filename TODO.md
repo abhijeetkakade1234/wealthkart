@@ -2,7 +2,7 @@
 
 What's open right now. Phase-level progress is in [PHASES.md](PHASES.md); the full checklist is in [docs/STATUS.md](docs/STATUS.md).
 
-Last updated: 2026-11-17
+Last updated: 2026-12-07
 
 ## Done in Phase 1
 
@@ -47,6 +47,7 @@ Last updated: 2026-11-17
 - [x] Nominee (backup) wallet in the contracts and app; the checklist reads it from the chain (ADR 0056)
 - [x] Free space in the vault (now 23,103 B after the nominee wallet, 1,473 B left under 24 KB)
 - [x] "Get test USDT" faucet button on test network builds (ADR 0053)
+- [x] Sign in with Core on your phone through WalletConnect, Core only, loaded on tap (ADR 0060)
 - [ ] E2E for USDT loans (pay interest, repay) and the approve retry
 - [ ] Confirm on Fuji/fork that Avalanche USDt allows re-approving over a non-zero allowance
 - [x] `pnpm dev:local`: one command for anvil + contracts + app on a PC (ADR 0053)
@@ -62,7 +63,7 @@ Step-by-step for the Fuji ones: [docs/deploy.md](docs/deploy.md).
 - [ ] Merge `abhijeet` → `dev` → `main` (ongoing): https://github.com/abhijeetkakade1234/wealthkart/compare/dev...abhijeet
 - [ ] Fuji deploy: GitHub environment `fuji` with `DEPLOYER_PRIVATE_KEY`, faucet AVAX, run the deploy workflow
 - [ ] Branch protection on `main` and `dev`
-- [ ] Reown project id (WalletConnect for Core mobile)
+- [ ] Reown project id for "Use Core on your phone" (ADR 0060): create a free AppKit project at cloud.reown.com, add the production, `wealthkart.pages.dev` and `dev.wealthkart.pages.dev` domains to its allowlist, set `NEXT_PUBLIC_WC_PROJECT_ID` for both Pages environments. **Required**: deployed builds fail without it ([docs/deploy.md](docs/deploy.md) step 6)
 - [ ] Commission the illustrator (the landing hero is still the placeholder piece)
 - [x] Cloudflare Pages builds only `main` (Production) and `dev` (Preview)
 - [ ] Set `NEXT_PUBLIC_NETWORK=fuji` for both Pages environments (Production switches to `mainnet` after the audit)
