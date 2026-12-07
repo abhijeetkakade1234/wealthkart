@@ -5,22 +5,22 @@
 
 **Key files**
 
-| Path             | Purpose                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/index.ts`   | Worker entry: `fetch` (API) and `scheduled` (cron every minute)                                                                 |
-| `src/cron.ts`    | One cron run: catch-up, monitor, webhook, reminders, inside one subrequest budget (ADR 0058)                                    |
-| `src/budget.ts`  | The run's subrequest budget (45 of the free tier's 50): a counting `fetch` that refuses past the limit                          |
-| `src/indexer.ts` | `indexStep`: catch up block ranges after the cursor, factory circles first, then their events                                   |
-| `src/chain.ts`   | viem reader: `CircleCreated` from the factory, decoded vault events for many circles at once; Multicall3 monitor reads          |
-| `src/store.ts`   | D1 queries (parameterised), forward-only cursor, idempotent inserts                                                             |
-| `src/api.ts`     | `GET /v1/health`, `GET /v1/alerts`, `GET /v1/circles/:address/logs?fromBlock&fromLogIndex&limit`, `POST /v1/push/*` (open CORS) |
-| `src/monitor.ts` | Contract monitoring (ADR 0041): solvency check, 100 circles per Multicall3 read (ADR 0058), alerts table, webhook               |
-| `src/codec.ts`   | Bigint-safe JSON (`{"$n":"123"}`)                                                                                               |
-| `src/push/`      | Reminders (ADR 0052): push API, SIWE check, schedule, chain reader, sender, cron step (own README)                              |
-| `scripts/`       | `vapid-keys.mjs`: makes a VAPID key pair (`pnpm vapid:keys`)                                                                    |
-| `migrations/`    | `0001_init.sql` (`meta`, `circles`, `logs`), `0002_alerts.sql` (`alerts`), `0003_push.sql` (reminders)                          |
-| `test/`          | Unit tests on Node's built-in SQLite through the same D1 interface (`sqlite-d1.ts`)                                             |
-| `wrangler.toml`  | Fuji settings, D1 binding, cron; `[env.e2e]` points at the local anvil chain                                                    |
+| Path             | Purpose                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`   | Worker entry: `fetch` (API) and `scheduled` (cron every minute)                                                                             |
+| `src/cron.ts`    | One cron run: catch-up, monitor, webhook, reminders, inside one subrequest budget (ADR 0058)                                                |
+| `src/budget.ts`  | The run's subrequest budget (45 of the free tier's 50): a counting `fetch` that refuses past the limit                                      |
+| `src/indexer.ts` | `indexStep`: catch up block ranges after the cursor, factory circles first, then their events                                               |
+| `src/chain.ts`   | viem reader: `CircleCreated` from the factory, decoded vault events for many circles at once; Multicall3 monitor reads                      |
+| `src/store.ts`   | D1 queries (parameterised), forward-only cursor, idempotent inserts                                                                         |
+| `src/api.ts`     | `GET /v1/health`, `GET /v1/alerts`, `GET /v1/circles/:address/logs?fromBlock&fromLogIndex&limit`, `POST /v1/push/*` (open CORS)             |
+| `src/monitor.ts` | Contract monitoring (ADR 0041): solvency check, 100 circles per Multicall3 read (ADR 0058), alerts table, webhook                           |
+| `src/codec.ts`   | Bigint-safe JSON (`{"$n":"123"}`)                                                                                                           |
+| `src/push/`      | Reminders (ADR 0052): push API, SIWE check, schedule, chain reader, sender, cron step (own README)                                          |
+| `scripts/`       | `vapid-keys.mjs`: makes a VAPID key pair (`pnpm vapid:keys`); `check-deploy-config.mjs`: the deploy workflow's placeholder check (ADR 0061) |
+| `migrations/`    | `0001_init.sql` (`meta`, `circles`, `logs`), `0002_alerts.sql` (`alerts`), `0003_push.sql` (reminders)                                      |
+| `test/`          | Unit tests on Node's built-in SQLite through the same D1 interface (`sqlite-d1.ts`)                                                         |
+| `wrangler.toml`  | Fuji settings, D1 binding, cron; `[env.e2e]` points at the local anvil chain                                                                |
 
 **Free tier:** D1 allows 500 MB per database. At `D1_SOFT_LIMIT_MB` (450) the indexer stops storing new events and raises an `index-full` alert; the app reads newer blocks from the RPC (ADR 0047).
 
