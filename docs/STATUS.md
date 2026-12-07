@@ -140,7 +140,8 @@ How to use this file:
 - [ ] External audit + fixes
 - [ ] Mainnet deploy with deposit caps; contract verification on Snowtrace
 - [x] Monitoring and alerts on contracts (USDT-aware)
-- [x] Fund-safety campaign (ADR 0062): combined invariant suite I-15..I-23 for AVAX and USDT with hostile wallets, freezes and fees; liveness probes and a full wind-down after every run; gas at the bounds; eight-year lifecycle replay; Halmos on the maths; nightly deep profile. Fixed RT-FS-01 (two defaults could lock an exit for good: settle with no vote after a 3-month grace). Open for the audit: RT-FS-02 quorum gridlock, RT-FS-04 exits at full NAV over defaulted loans
+- [x] Fund-safety campaign (ADR 0062): combined invariant suite I-15..I-23 for AVAX and USDT with hostile wallets, freezes and fees; liveness probes and a full wind-down after every run; gas at the bounds; eight-year lifecycle replay; Halmos on the maths; nightly deep profile. Fixed RT-FS-01 (two defaults could lock an exit for good: settle with no vote after a 3-month grace). Open for the audit: RT-FS-04 exits at full NAV over defaulted loans
+- [x] RT-FS-02 quorum gridlock fixed (ADR 0064): frozen members leave the quorum base (fresh vote stamp when the freeze lifts), and a dormant vote that ends without quorum is decided by the votes cast. S-FS-07..11, invariant I-24 with two gridlock-shaped suites, app tally and E2E S-E2E-FS-08
 - [ ] **Milestone:** G1 live on mainnet
 
 ## Phase 4: Growth

@@ -5,7 +5,7 @@
 **Attacker model:** any member or group of members, an outsider, a member's own wallet behaving badly (refusing AVAX, burning gas, return-bombing), the token (freezes, a fee up to 1%), anyone forcing money in, and plain neglect: members who stop paying, stop voting or lose their keys.
 **Method:** a combined stateful invariant campaign (ADR 0062), liveness probes from every reached state, a wind-down after every run, gas at the bounds, an eight-year lifecycle replay, Halmos on the maths, and the repo skills `solidity-hardening` and `redteam-attack` read with this one question.
 
-Decision: [ADR 0062](../decisions/0062-fund-safety-campaign.md). Tests: `S-FS-*` and I-15..I-23 in [`../testing.md`](../testing.md).
+Decision: [ADR 0062](../decisions/0062-fund-safety-campaign.md), and [ADR 0064](../decisions/0064-quorum-base-without-frozen-members.md) for RT-FS-02. Tests: `S-FS-*`, I-15..I-24 in [`../testing.md`](../testing.md).
 
 ## Summary
 
@@ -14,7 +14,7 @@ One real lock found and fixed (RT-FS-01). The rest are bounded waits, known limi
 | ID       | Title                                                                          | Severity | Status                                |
 | -------- | ------------------------------------------------------------------------------ | -------- | ------------------------------------- |
 | RT-FS-01 | Two defaults freeze enough members that no settle can pass; exits wait forever | High     | **Fixed** (settle grace, ADR 0062)    |
-| RT-FS-02 | Quorum gridlock blocks dormant votes, nominee claims, rule changes, dissolve   | Medium   | Open, for the audit                   |
+| RT-FS-02 | Quorum gridlock blocks dormant votes, nominee claims, rule changes, dissolve   | Medium   | **Fixed** (ADR 0064)                  |
 | RT-FS-03 | Exit waits while money is lent out, up to the loan's own term                  | Medium   | By design, bounded, documented        |
 | RT-FS-04 | Exits pay NAV with defaulted loans at full value (RT-08, RT-18)                | Medium   | Open by design; value shifts, no lock |
 | RT-FS-05 | `claimExit` behind 48 gas-burning exits costs about 7.0M gas                   | Low      | Bounded under 8M, documented          |
@@ -33,11 +33,11 @@ One real lock found and fixed (RT-FS-01). The rest are bounded waits, known limi
 **Fix (done).** `proposeSettle` settles at once, by anyone, with no vote, once the default is `SETTLE_GRACE_MONTHS` (3) periods old, as after a dissolve. Inside the grace a vote is still needed and the borrower can still cure (`test_S_FS_06b_*`). LoanBook +53 bytes, vault unchanged. One older scenario changed with it: S-RV-LOAN-06 now settles two months after the default, inside the grace, so it still goes to a vote.
 **How it was found.** By reasoning about who counts in a quorum base while reading the settle path, then confirmed by the targeted scenario. The random campaign did not hit it on its own: with the fix removed, 100 runs of each adversarial suite still wound down, because in an 8-founder circle two defaults freeze too few voters to stall a vote once the others pay up. Gridlocks need a small circle or a large frozen share; S-FS-06 builds one on purpose.
 
-### RT-FS-02: quorum gridlock blocks dormant votes, nominee claims, rule changes and dissolve [Medium, open]
+### RT-FS-02: quorum gridlock blocks dormant votes, nominee claims, rule changes and dissolve [Medium, fixed]
 
 **Vector.** Members who can't vote still count in the quorum base: frozen members, and members more than one period behind until voted dormant (ADR 0033 keeps the base O(1)). When they are at least `100 - quorumPct`% of the base, no dormant vote can reach quorum, so nobody becomes dormant, so the base never shrinks.
 **Impact.** No money is locked: exits still pay, and since RT-FS-01's fix every defaulted loan can be settled. But a dead member's nominee can't claim while the gridlock lasts, and the circle can't change rules or dissolve.
-**Fix options (for the audit).** Take frozen members out of `voterCount` (fresh vote stamp on unfreeze); or let a dormant vote pass with no quorum after a member is N months behind. Both touch the vault, which has 1.4 KB left.
+**Fix (done, 2026-12-08, [ADR 0064](../decisions/0064-quorum-base-without-frozen-members.md)).** Both options, in the libraries. (1) Frozen members leave `voterCount`; LoanBook freezes only through `Membership.setFrozen`, every move in or out of the base uses one test, and a lifted freeze gives a fresh vote stamp, so `yes + no <= eligible` holds on requests already open. (2) A dormant vote whose window ends without quorum is decided by the votes cast (more than 50% yes), so the vote that clears a lapsed member always finishes. Behind members stay in the base until voted dormant (a time-driven count can't be kept without loops). An empty base still refuses to open a request; nothing passes with nobody voting. A member frozen mid-vote stays in that one request's base (it may expire; the next has the right base). Vault +87 bytes (23,190), LoanBook +185, Membership +19. Tests: S-FS-07..11, I-24 and two gridlock-shaped campaign suites (3 founders, quorum 67%; 4 founders, quorum 75%, dormant after 3). The RT-FS-01 shape now settles by vote on the honest member's own yes.
 
 ### RT-FS-03: an exit waits while money is lent out [Medium, by design]
 
@@ -112,8 +112,26 @@ RT-13 (migration targets) is not built, so there is no path that moves money to 
 - `solidity-hardening` checklist: CEI on every payout; one transient reentrancy lock on every money entry point; pull payment for refused payouts; `receive`/`fallback` revert on purpose (no stray AVAX); no `tx.origin`, `selfdestruct`, `transfer` or `send`; `unchecked` only in the calendar maths with a proof comment; every downcast through `SafeCast`; `mulDiv` everywhere money is scaled; rounding for the circle (shares and payouts down, fees up); virtual offsets against share inflation; token decimals never assumed (amounts are in the token's own unit); `SafeERC20` plus a balance delta for fees; delegatecall only to the linked libraries fixed at build time; no owner keys over funds. Nothing new beyond RT-FS-01.
 - `redteam-attack` layers used: business logic (RT-FS-01/02/04), state and concurrency (exit queue, snapshot votes), denial of service (RT-FS-05, hostile wallets), economic abuse (RT-FS-04), external dependencies (RT-FS-07/09). The report lives here as markdown, per the repo's review rules, instead of the skill's default `.docx`.
 
+## Addendum, 2026-12-08: red team of the RT-FS-02 fix (ADR 0064)
+
+Scope: `Membership._counted`, `_recount`, `setFrozen`, every `voterCount` change, `LoanBook._syncFrozen`, and the dormant fallback in `Membership._outcome`. Skills: `solidity-hardening` (no external calls, loops, casts or `unchecked` added; every `voterCount -= 1` sits behind a check that the member was counted) and `redteam-attack` (business logic, state, economic abuse).
+
+| ID       | Attack                                                                                                        | Severity | Outcome                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RT-QB-01 | Count drift: a member removed twice (frozen then voted dormant) or added twice (rights earned while frozen)   | High     | Not possible: one test (`_counted`) before and after every flag change. S-FS-10, I-12b/I-21 now count frozen members out                                                  |
+| RT-QB-02 | Unfreeze mid-vote, then vote on a request whose base left you out (`yes + no > eligible`, `e - no` underflow) | High     | Not possible: a lifted freeze renews the vote stamp, like wake and cancelled exits. S-FS-09                                                                               |
+| RT-QB-03 | Freeze an opponent to shrink the base: Mallory gets Bob to guarantee, then defaults on purpose                | Low      | Bob leaves the base, but he couldn't vote while frozen before the fix either. Mallory is frozen too and loses her shares at settle. Guaranteeing is Bob's choice          |
+| RT-QB-04 | Dormant snipe: open a dormant vote while others are away; it passes on the proposer's yes at the deadline     | Low      | Needs `dormantAfter` real missed months (checked on-chain); anyone who can vote can vote no in the window; paying or `wake()` undoes it                                   |
+| RT-QB-05 | Snipe plus nominee: make a lapsed member dormant, then have their nominee claim                               | Low      | The claim keeps its quorum and 66% bar, then a notice of at least 30 days in which the member can cancel (ADR 0056)                                                       |
+| RT-QB-06 | `markDefault` right after a request opens, so the frozen pair sit in that base unable to vote                 | Low      | That one request may expire; the next one has the right base. By design (snapshots never change)                                                                          |
+| RT-QB-07 | Freeze everyone who can vote, so nothing can open                                                             | Low      | An empty base refuses to open (`NoOtherVoters` and the like), never auto-passes. The settle grace unfreezes after 3 months with no vote. S-FS-11                          |
+| RT-QB-08 | Stay two months behind on purpose to sit in the base without voting                                           | Medium   | By design: behind members count until voted dormant (no loop-free count). Same effect as a member who simply doesn't vote, and costs late fees. Bounded by `dormantAfter` |
+| RT-QB-09 | Gas griefing through `setFrozen`                                                                              | Info     | O(1): two SLOADs and at most two SSTOREs more per freeze change                                                                                                           |
+
+No new finding needs a code change.
+
 ## Priority
 
 1. RT-FS-01: fixed in this change.
-2. RT-FS-02 and RT-FS-04: decide with the external auditor before mainnet.
+2. RT-FS-02: fixed on 2026-12-08 (ADR 0064). RT-FS-04: decide with the external auditor before mainnet.
 3. Everything else: documented in `docs/audit/README.md`.
