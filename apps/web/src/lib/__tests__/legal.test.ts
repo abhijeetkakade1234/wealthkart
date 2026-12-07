@@ -108,6 +108,11 @@ describe("S-LEGAL-04 the privacy policy matches what the code stores", () => {
       "wk:first-run:",
       "wk:reminders",
       "wk.locale",
+      // Core on your phone (ADR 0060): our flag, wagmi's chain list and WalletConnect's own keys.
+      "wagmi.walletConnect.connected",
+      "wagmi.walletConnect.requestedChains",
+      "wc@2:*",
+      "WALLET_CONNECT_V2_INDEXED_DB",
     ]) {
       expect(privacy, key).toContain(key);
     }
@@ -132,6 +137,14 @@ describe("S-LEGAL-04 the privacy policy matches what the code stores", () => {
       )
       .map((f) => relative(SRC, f).replace(/\\/g, "/"));
     for (const f of users) expect(known.has(f), f).toBe(true);
+  });
+
+  it("names WalletConnect's relay and what it sees (ADR 0060)", () => {
+    expect(privacy).toContain("relay.walletconnect.org");
+    expect(privacy).toContain("your wallet address and network once you connect");
+    expect(privacy).toContain(
+      "Nothing goes to WalletConnect until you tap Use Core on your phone.",
+    );
   });
 
   it("loads no analytics, ads or trackers", () => {
