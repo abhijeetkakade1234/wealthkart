@@ -5,6 +5,8 @@ import {CircleVault} from "../src/CircleVault.sol";
 import {CircleFactory} from "../src/CircleFactory.sol";
 import {LoanBook} from "../src/modules/LoanBook.sol";
 import {Exits} from "../src/modules/Exits.sol";
+import {Membership} from "../src/modules/Membership.sol";
+import {Governance} from "../src/modules/Governance.sol";
 import {Rules} from "../src/modules/Rules.sol";
 import {ILoanBookViews} from "../src/interfaces/ILoanBookViews.sol";
 import {CircleVaultBase} from "./CircleVault.base.sol";
@@ -52,11 +54,12 @@ contract CircleVaultFundSafetyTest is CircleVaultBase {
 
     // ------------------------------------------------------------------ RT-FS-01
 
-    /// @dev The two-defaults gridlock (RT-FS-01): 6 members; C borrows 40% guaranteed by D, E
+    /// @dev The two-defaults shape (RT-FS-01): 6 members; C borrows 40% guaranteed by D, E
     ///      borrows 40% guaranteed by F (80% lent, the reserve is 20%). Both loans default and
-    ///      C, D, E, F stop acting. A exits and is paid; B's exit waits for cash. The four frozen
-    ///      members still count in every quorum base but can't vote, so B alone can never reach
-    ///      quorum on a settle, a dormant vote or a dissolve.
+    ///      C, D, E, F stop acting. A exits and is paid; B's exit waits for cash. Before ADR 0064
+    ///      the four frozen members counted in every quorum base but couldn't vote, so B alone
+    ///      could never reach quorum on a settle (RT-FS-02). Now they are out of the base: B's
+    ///      settle about C is a base of one and passes on B's own vote.
     function _gridlock() internal returns (CircleVault v, address[] memory m) {
         (v, m) = _six();
         _payAll(v, m); // Dec 2026: 3 AVAX in
@@ -82,36 +85,30 @@ contract CircleVaultFundSafetyTest is CircleVaultBase {
         assertTrue(v.isMember(m[1]), "B waits for cash");
         assertEq(v.exitsWaiting(), 1);
 
-        // B comes back to vote: a settle can't reach quorum (1 of 3 eligible, quorum 50%).
+        // B comes back to vote: the frozen four aren't in the base, so B is 1 of 1.
         vm.prank(m[1]);
         v.cancelExit();
         (,,, bool due) = v.amountDue(m[1]);
         if (due) _payIn(v, m[1]);
+        assertEq(v.voterCount(), 1, "only B can vote");
         vm.prank(m[1]);
         uint256 sid = v.proposeSettle(m[2]);
-        vm.warp(block.timestamp + 3 days);
-        v.finalizeLoan(sid);
         LoanBook.Request memory q = ILoanBookViews(address(v)).loanRequest(sid);
-        assertEq(uint8(q.status), uint8(LoanBook.Status.Expired), "settle vote can't pass");
-        // Dissolve needs 66% of 5 eligible: B alone can't.
-        vm.warp(block.timestamp + 2 days);
-        vm.prank(m[1]);
-        v.proposeDissolve();
-        assertFalse(v.dissolved());
+        assertEq(q.eligible, 1, "base: B alone");
+        assertEq(uint8(q.status), uint8(LoanBook.Status.Approved), "settled on B's vote");
+        assertEq(ILoanBookViews(address(v)).loanOf(m[2]).principal, 0, "C's loan settled");
     }
 
-    /// S-FS-06 (RT-FS-01): the gridlock above. Before the fix B's money stayed locked for good.
-    ///      After ADR 0062 anyone can settle a loan that has stayed in default for
-    ///      `SETTLE_GRACE_MONTHS`, with no vote; the losses are realised and B is paid every wei
-    ///      the circle still holds, and the vault ends empty.
+    /// S-FS-06 (RT-FS-01): the shape above. Before ADR 0062 B's money stayed locked for good.
+    ///      B now settles C's loan by vote (ADR 0064), and anyone can settle a loan that has
+    ///      stayed in default for `SETTLE_GRACE_MONTHS`, with no vote, here E's; the losses are
+    ///      realised and B is paid every wei the circle still holds, and the vault ends empty.
     function test_S_FS_06_twoDefaultsCantLockAnHonestMember() public {
         (CircleVault v, address[] memory m) = _gridlock();
         vm.prank(m[1]);
         v.requestExit();
-        // Grace: the borrowers had months to cure; now anyone settles, here an outsider.
+        // Grace: the borrower had months to cure; now anyone settles, here an outsider.
         vm.warp(block.timestamp + 120 days);
-        vm.prank(outsider);
-        assertEq(v.proposeSettle(m[2]), 0, "settled at once");
         vm.prank(outsider);
         assertEq(v.proposeSettle(m[4]), 0, "settled at once");
         assertEq(v.loansOutstanding(), 0, "losses realised");
@@ -138,7 +135,7 @@ contract CircleVaultFundSafetyTest is CircleVaultBase {
     ///      refused), and a borrower who cures within the grace keeps their shares.
     function test_S_FS_06b_settleWithoutVoteOnlyAfterGrace() public {
         (CircleVault v, address[] memory m) = _gridlock();
-        LoanBook.Loan memory ln = ILoanBookViews(address(v)).loanOf(m[2]);
+        LoanBook.Loan memory ln = ILoanBookViews(address(v)).loanOf(m[4]);
         uint256 cur = v.currentPeriod();
         assertLt(cur, uint256(ln.defaultPeriod) + LoanBook.SETTLE_GRACE_MONTHS, "inside grace");
         vm.prank(outsider);
@@ -153,6 +150,314 @@ contract CircleVaultFundSafetyTest is CircleVaultBase {
         vm.prank(outsider);
         vm.expectRevert(abi.encodeWithSelector(LoanBook.NotInDefault.selector, m[4]));
         v.proposeSettle(m[4]);
+    }
+
+    // ------------------------------------------------------------------ RT-FS-02
+
+    /// @dev `n` founders (members[0..n-1]) with the given quorum; everyone else as in `_cfg`.
+    function _circle(uint256 n, uint8 quorumPct)
+        internal
+        returns (CircleVault v, address[] memory m)
+    {
+        m = new address[](n);
+        for (uint256 i = 0; i < n; ++i) {
+            m[i] = members[i];
+        }
+        CircleVault.Config memory c = _cfg();
+        c.quorumPct = quorumPct;
+        v = _createCircle(c, m);
+    }
+
+    /// @dev Members `idx` pay what is due this month, if anything.
+    function _paySome(CircleVault v, address[] memory m, uint256[] memory idx) internal {
+        for (uint256 i = 0; i < idx.length; ++i) {
+            (,,, bool due) = v.amountDue(m[idx[i]]);
+            if (due) _payIn(v, m[idx[i]]);
+        }
+    }
+
+    function _idx(uint256 a, uint256 b) internal pure returns (uint256[] memory r) {
+        r = new uint256[](2);
+        r[0] = a;
+        r[1] = b;
+    }
+
+    function _idx(uint256 a, uint256 b, uint256 c) internal pure returns (uint256[] memory r) {
+        r = new uint256[](3);
+        r[0] = a;
+        r[1] = b;
+        r[2] = c;
+    }
+
+    /// @dev The quorum base by brute force: active, voting rights, not dormant, not leaving,
+    ///      not frozen (ADR 0064).
+    function _assertVoterCount(CircleVault v, address[] memory m) internal view {
+        uint256 n;
+        for (uint256 i = 0; i < m.length; ++i) {
+            Membership.Member memory x = v.memberOf(m[i]);
+            if (x.active && x.voter && !x.dormant && !x.exiting && !x.frozen) ++n;
+        }
+        assertEq(v.voterCount(), n, "voterCount != members who can be counted");
+    }
+
+    /// S-FS-07 (RT-FS-02): 5 founders, quorum 60%. C borrows guaranteed by D and defaults, so
+    ///      C and D are frozen; E dies (stops paying) with an heir as nominee. Before ADR 0064
+    ///      C and D sat in every quorum base: the dormant vote on E had 4 in its base and the
+    ///      two honest members could reach only 50%, so E never went dormant and the heir could
+    ///      never claim. Now frozen members leave the base: E goes dormant, the heir's claim
+    ///      passes and the heir is paid E's share.
+    function test_S_FS_07_frozenMembersDontStallDormantVoteOrNomineeClaim() public {
+        (CircleVault v, address[] memory m) = _circle(5, 60);
+        address heir = makeAddr("heir");
+        vm.prank(m[4]);
+        v.setNominee(heir);
+        _payAll(v, m); // Dec 2026
+        _borrow(v, m, m[2], m[3], 1 ether);
+        // A, B, C, D keep paying installments; C pays no interest; E pays nothing again.
+        uint256[] memory payers = new uint256[](4);
+        for (uint256 i = 0; i < 4; ++i) {
+            payers[i] = i;
+        }
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, payers);
+        }
+        v.markDefault(m[2]);
+        assertTrue(v.memberOf(m[2]).frozen && v.memberOf(m[3]).frozen, "C and D frozen");
+        assertEq(v.voterCount(), 3, "frozen members are out of the quorum base");
+        _assertVoterCount(v, m);
+
+        _warpTo(2027, 3, 11, 0, 0, 0); // E has missed Jan, Feb and Mar
+        vm.prank(m[0]);
+        uint256 id = v.proposeDormant(m[4]);
+        assertEq(v.getRequest(id).eligible, 2, "base: A and B only");
+        vm.prank(m[1]);
+        v.vote(id, true);
+        assertTrue(v.memberOf(m[4]).dormant, "E is dormant");
+
+        vm.prank(heir);
+        uint256 cid = v.requestNomineeClaim(m[4]);
+        assertEq(v.getRequest(cid).eligible, 2, "claim base: A and B only");
+        vm.prank(m[0]);
+        v.vote(cid, true);
+        vm.prank(m[1]);
+        v.vote(cid, true);
+        (, address payTo) = v.nomineeClaimOf(m[4]);
+        assertEq(payTo, heir, "claim approved");
+        uint256 stake = v.exitValue(m[4]);
+        assertGt(stake, 0);
+        vm.warp(block.timestamp + 31 days);
+        v.processExits(10);
+        assertFalse(v.isMember(m[4]), "E's share is paid out");
+        assertGt(heir.balance, 0, "the heir got the money");
+        _assertVoterCount(v, m);
+    }
+
+    /// S-FS-08 (RT-FS-02): 4 founders, quorum 75%. C and D lose their wallets. Each dormant
+    ///      vote has the other lost member in its base, so 2 of 3 (66%) is all that can vote.
+    ///      Before ADR 0064 both votes expired forever. Now a dormant vote that ends without
+    ///      quorum is decided by the votes cast: C goes dormant at the deadline, then D's vote
+    ///      reaches quorum at once, and the circle can change its rules again.
+    function test_S_FS_08_lostWalletsDontStallDormantVotes() public {
+        (CircleVault v, address[] memory m) = _circle(4, 75);
+        _payAll(v, m); // Dec 2026
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, _idx(0, 1));
+        }
+        _warpTo(2027, 3, 11, 0, 0, 0);
+        vm.prank(m[0]);
+        uint256 id = v.proposeDormant(m[2]);
+        assertEq(v.getRequest(id).eligible, 3, "D is behind but still in the base");
+        vm.prank(m[1]);
+        v.vote(id, true);
+        assertFalse(v.memberOf(m[2]).dormant, "no quorum yet: 2 of 3 < 75%");
+        vm.warp(block.timestamp + 48 hours + 1);
+        v.finalize(id);
+        assertEq(uint8(v.getRequest(id).status), uint8(Membership.Status.Approved));
+        assertTrue(v.memberOf(m[2]).dormant, "C dormant on the votes cast");
+
+        vm.prank(m[0]);
+        uint256 id2 = v.proposeDormant(m[3]);
+        vm.prank(m[1]);
+        v.vote(id2, true);
+        assertTrue(v.memberOf(m[3]).dormant, "D dormant at once: 2 of 2");
+        assertEq(v.voterCount(), 2);
+
+        Rules.Params memory r = v.rules();
+        r.tenorMonths = r.tenorMonths == 6 ? 12 : 6;
+        vm.prank(m[0]);
+        uint256 pid = v.proposeRuleChange(r);
+        vm.prank(m[1]);
+        v.voteProposal(pid, true);
+        assertEq(uint8(v.proposal(pid).status), uint8(Governance.Status.Approved));
+    }
+
+    /// S-FS-08b: the dormant fallback still follows the votes cast. 5 founders, quorum 75%;
+    ///      C, D and E stop paying. A proposes C dormant and B votes no: at the deadline 1 yes
+    ///      of 2 cast is not more than 50%, so the vote is rejected, not passed.
+    function test_S_FS_08b_dormantFallbackFollowsVotesCast() public {
+        (CircleVault v, address[] memory m) = _circle(5, 75);
+        _payAll(v, m);
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, _idx(0, 1));
+        }
+        _warpTo(2027, 3, 11, 0, 0, 0);
+        vm.prank(m[0]);
+        uint256 id = v.proposeDormant(m[2]);
+        vm.prank(m[1]);
+        v.vote(id, false);
+        vm.warp(block.timestamp + 48 hours + 1);
+        v.finalize(id);
+        assertEq(uint8(v.getRequest(id).status), uint8(Membership.Status.Rejected));
+        assertFalse(v.memberOf(m[2]).dormant);
+    }
+
+    /// S-FS-09 (RT-FS-02): a member frozen or unfrozen while a vote runs can't break its count.
+    ///      A join vote opens with 5 in its base; C defaults (C and D frozen, the count drops to
+    ///      3) and cures (both counted again with a fresh stamp). C and D can't vote on the open
+    ///      request, so yes + no never exceeds its base; the other three still carry it; a new
+    ///      request counts all five again.
+    function test_S_FS_09_freezeAndUnfreezeMidVoteKeepCountsExact() public {
+        (CircleVault v, address[] memory m) = _circle(5, 50);
+        _payAll(v, m);
+        _borrow(v, m, m[2], m[3], 1 ether);
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _payAll(v, m);
+        }
+        address newbie = makeAddr("newbie");
+        vm.prank(newbie);
+        uint256 id = v.requestToJoin("newbie", m[0]);
+        assertEq(v.getRequest(id).eligible, 5);
+
+        v.markDefault(m[2]);
+        assertEq(v.voterCount(), 3, "C and D leave the base");
+        _assertVoterCount(v, m);
+        assertFalse(v.canVote(id, m[2]));
+        assertFalse(v.canVote(id, m[3]));
+
+        (uint256 interest, uint256 fees,) = v.interestDue(m[2]);
+        vm.prank(m[2]);
+        v.payInterest{value: interest + fees}();
+        assertFalse(v.memberOf(m[2]).frozen, "cured");
+        assertEq(v.voterCount(), 5, "both counted again");
+        _assertVoterCount(v, m);
+        assertFalse(v.canVote(id, m[2]), "fresh stamp: not on the old request");
+        assertFalse(v.canVote(id, m[3]), "fresh stamp: not on the old request");
+
+        _votes(v, id, m);
+        Membership.Request memory r = v.getRequest(id);
+        assertLe(uint256(r.yes) + r.no, r.eligible, "yes + no <= eligible");
+        vm.warp(block.timestamp + 48 hours + 1);
+        v.finalize(id);
+        assertTrue(v.isMember(newbie), "A, B and E carried it");
+
+        address second = makeAddr("second");
+        vm.prank(second);
+        uint256 id2 = v.requestToJoin("second", m[0]);
+        assertEq(v.getRequest(id2).eligible, 5, "C and D count again on new requests");
+        assertTrue(v.canVote(id2, m[2]) && v.canVote(id2, m[3]));
+    }
+
+    /// @dev Every member in `m` who can vote on member request `id` votes yes.
+    function _votes(CircleVault v, uint256 id, address[] memory m) internal {
+        for (uint256 i = 0; i < m.length; ++i) {
+            if (!v.canVote(id, m[i])) continue;
+            vm.prank(m[i]);
+            v.vote(id, true);
+        }
+    }
+
+    /// S-FS-10 (RT-FS-02): the count stays exact through freeze, dormant, unfreeze and wake in
+    ///      any order. C borrows guaranteed by D and walks away; C is frozen, then voted
+    ///      dormant (no double removal), then settled after the grace (D counts again, C stays
+    ///      out while dormant), then wakes (C counts again).
+    function test_S_FS_10_frozenDormantWakeCountsOnce() public {
+        (CircleVault v, address[] memory m) = _circle(5, 50);
+        _payAll(v, m);
+        _borrow(v, m, m[2], m[3], 1 ether);
+        uint256[] memory payers = new uint256[](4);
+        payers[0] = 0;
+        payers[1] = 1;
+        payers[2] = 3;
+        payers[3] = 4;
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, payers);
+        }
+        v.markDefault(m[2]);
+        assertEq(v.voterCount(), 3);
+        _assertVoterCount(v, m);
+
+        _warpTo(2027, 3, 11, 0, 0, 0);
+        vm.prank(m[0]);
+        uint256 id = v.proposeDormant(m[2]);
+        assertEq(v.getRequest(id).eligible, 3, "C is frozen, so not subtracted twice");
+        vm.prank(m[1]);
+        v.vote(id, true);
+        assertTrue(v.memberOf(m[2]).dormant && v.memberOf(m[2]).frozen);
+        assertEq(v.voterCount(), 3, "a frozen member going dormant is not removed twice");
+        _assertVoterCount(v, m);
+
+        for (uint256 month = 4; month <= 7; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, payers);
+        }
+        vm.prank(outsider);
+        assertEq(v.proposeSettle(m[2]), 0, "settled after the grace");
+        assertFalse(v.memberOf(m[3]).frozen || v.memberOf(m[2]).frozen);
+        assertEq(v.voterCount(), 4, "D counts again; C is still dormant");
+        _assertVoterCount(v, m);
+
+        vm.prank(m[2]);
+        v.wake();
+        assertEq(v.voterCount(), 5, "C counts again after waking");
+        _assertVoterCount(v, m);
+    }
+
+    /// S-FS-11 (RT-FS-02): an empty base never passes anything. 3 founders; C is voted dormant
+    ///      with an heir as nominee; then A defaults with B as guarantor, so nobody is left who
+    ///      can vote. The heir's claim is refused (`NoOtherVoters`) instead of opening a vote
+    ///      that could never pass, or one that passes with nobody voting. After the settle grace
+    ///      A and B are free again and the claim goes through.
+    function test_S_FS_11_emptyBaseRefusesInsteadOfAutoPassing() public {
+        (CircleVault v, address[] memory m) = _circle(3, 50);
+        address heir = makeAddr("heir");
+        vm.prank(m[2]);
+        v.setNominee(heir);
+        _payAll(v, m);
+        _borrow(v, m, m[0], m[1], 0.6 ether);
+        for (uint256 month = 1; month <= 3; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, _idx(0, 1));
+        }
+        _warpTo(2027, 3, 11, 0, 0, 0);
+        vm.prank(m[0]);
+        uint256 id = v.proposeDormant(m[2]);
+        vm.prank(m[1]);
+        v.vote(id, true);
+        assertTrue(v.memberOf(m[2]).dormant);
+
+        v.markDefault(m[0]);
+        assertEq(v.voterCount(), 0, "A and B frozen, C dormant");
+        vm.prank(heir);
+        vm.expectRevert(Membership.NoOtherVoters.selector);
+        v.requestNomineeClaim(m[2]);
+
+        for (uint256 month = 4; month <= 7; ++month) {
+            _warpTo(2027, month, 5, 0, 0, 0);
+            _paySome(v, m, _idx(0, 1));
+        }
+        vm.prank(heir);
+        assertEq(v.proposeSettle(m[0]), 0, "anyone settles after the grace");
+        assertEq(v.voterCount(), 2);
+        vm.prank(heir);
+        uint256 cid = v.requestNomineeClaim(m[2]);
+        _votes(v, cid, m);
+        (, address payTo) = v.nomineeClaimOf(m[2]);
+        assertEq(payTo, heir);
     }
 
     // ------------------------------------------------------------------ griefing receivers

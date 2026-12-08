@@ -64,6 +64,7 @@ Done:
 - Circles of 3 to 50 members, in AVAX or USDT (chosen once, never changed), with two independent reviews of the USDT code and their fixes
 - Fuji or mainnet chosen by the environment: `main` deploys to Cloudflare Production (Fuji now, mainnet after the audit), `dev` to Preview on Fuji, `abhijeet` nowhere
 - Indexer stays inside D1's 500 MB free tier, with an alert before it fills
+- Fund-safety campaign (ADR 0062) and the quorum fix (ADR 0064): members who can't vote no longer stall votes
 
 Left:
 

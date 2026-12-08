@@ -41,7 +41,8 @@ export async function vaultWrite(
 /** Reads a no-argument uint view of the vault, e.g. `totalAssets`. */
 export async function vaultUint(
   circle: Address,
-  functionName: "totalAssets" | "totalShares" | "memberCount" | "pausedUntil",
+  functionName:
+    "totalAssets" | "totalShares" | "memberCount" | "pausedUntil" | "votingWindow" | "voterCount",
 ): Promise<bigint> {
   const data = encodeFunctionData({ abi: circleVaultAbi, functionName });
   const out = decodeFunctionResult({

@@ -32,10 +32,10 @@ Each circle is one immutable `CircleVault`, created by `CircleFactory` from crea
 - `Σ member shares == totalShares`; removed members hold 0 shares
 - `loansOutstanding == Σ open loan principal`
 - On every vote, `yes + no <= eligible` (snapshot honesty, including members who wake or gain rights mid-vote)
-- `voterCount`, `dormantCount`, `memberCount` match the member flags
+- `voterCount`, `dormantCount`, `memberCount` match the member flags; `voterCount` (the quorum base) leaves out dormant, leaving and frozen members (ADR 0064)
 - No write path loops over members (ADR 0015)
 - Nominee claims (ADR 0056): an open claim is an open `Kind.Claim` request about a dormant member asked by their current nominee; an approved claim is a live queue entry of a dormant member paid to that nominee; never both; the payee can't change after approval (a member's own action ends the claim instead); every way back from dormant ends the claim; the claim notice is at least 30 days with no rage-quit cap
-- Fund safety (ADR 0062, I-15..I-23 in [`../testing.md`](../testing.md)), one handler driving every action for AVAX and USDT with wallets that refuse AVAX, burn gas or return-bomb, Tether freezes, a token fee up to 1% and forced money: exact conservation; loans never above assets; stakes never sum above assets and rounding dust stays bounded; no payout lowers a staying member's stake; pause bounded; loan ties and freeze flags exact; from every state the exit queue can be processed, refused payouts can be pulled, and an untied member who asks to exit is paid at the end of the notice or waits only while money is lent out; after every run the whole circle winds down (honest or defaulting borrowers) to a vault holding only forced money
+- Fund safety (ADR 0062, ADR 0064, I-15..I-24 in [`../testing.md`](../testing.md)), one handler driving every action for AVAX and USDT with wallets that refuse AVAX, burn gas or return-bomb, Tether freezes, a token fee up to 1% and forced money: exact conservation; loans never above assets; stakes never sum above assets and rounding dust stays bounded; no payout lowers a staying member's stake; pause bounded; loan ties and freeze flags exact; from every state the exit queue can be processed, refused payouts can be pulled, and an untied member who asks to exit is paid at the end of the notice or waits only while money is lent out; after every run the whole circle winds down (honest or defaulting borrowers) to a vault holding only forced money; no quorum gridlock: from every state, members who stopped paying can be voted dormant, and a fresh proposal's base is exactly the members who can vote and passes when they all say yes (also in two small, high-quorum circle shapes)
 - Last deep run: 4 suites x 1000 runs x depth 200 (800,000 calls, 4,000 wind-downs), all passing. Halmos timed out on every maths property (non-linear); the fuzz mirrors cover them. Please challenge.
 - Gas at the bounds (`CircleVault.gasBounds.t.sol`): every looping path under 8M gas on a 50-member circle; worst is `claimExit` behind 48 gas-burning exits at about 7.0M
 
@@ -43,11 +43,11 @@ Each circle is one immutable `CircleVault`, created by `CircleFactory` from crea
 
 - **RT-08:** accrued but unpaid interest isn't in NAV until it's paid, so a well-timed joiner can buy in slightly cheap. Bounded by interest owed; noted for review.
 - **Settle grace (ADR 0062):** a loan in default for 3 whole periods can be settled by anyone with no vote (RT-FS-01, which locked exits for good when two defaults froze the quorum).
-- **RT-FS-02:** members who can't vote (frozen, or behind until voted dormant) still count in quorum, so they can stall dormant votes, nominee claims, rule changes and dissolve. No money is locked by it. Please challenge.
+- **RT-FS-02 (fixed, ADR 0064):** frozen members are out of every quorum base, and a dormant vote that ends without quorum is decided by the votes cast. A dormant vote nobody else answers passes on the proposer's yes at the end of the window (the contract checks the missed months; paying or `wake()` ends dormancy). A member frozen while a vote runs stays in that request's base. Please challenge the `voterCount` bookkeeping in `Membership` (`_counted`, `_recount`, `setFrozen`).
 - **RT-FS-03:** an exit waits for cash while money is lent out, at most the loan's own term (3 tenors) plus the settle grace.
 - **RT-FS-04 (RT-08, RT-18):** exits pay NAV with defaulted loans at full value, so the loss of a later write-off falls on those who stay. Value shifts; nothing locks.
 - One active loan and one pending request per member (ADR 0037).
-- Members far behind still count in quorum until voted dormant (ADR 0033).
+- Members far behind still count in quorum until voted dormant (ADR 0033); the dormant vote that removes them can't stall (ADR 0064).
 - A dormant member who wakes skips the late fees on missed months, but also missed the shares those months would have bought (ADR 0032).
 - The contracts no longer refuse Avalanche mainnet (ADR 0050). The network is chosen at deploy: `DeployFactory.s.sol` on chain 43114 needs `CONFIRM_MAINNET=yes` and C-Chain USDt (or no USDT). The app lists Fuji only until the audit.
 - Seats held by dormant or lost wallets free only on exit or dissolve (RT-USDT-04); founder invites hold their seats for 14 days (RT-USDT-03).
