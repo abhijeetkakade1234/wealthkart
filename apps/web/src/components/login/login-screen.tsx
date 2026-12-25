@@ -89,102 +89,110 @@ export function LoginScreen() {
           </div>
         </div>
 
-        <div className="login-rise mx-auto flex min-h-0 w-full max-w-[400px] flex-1 flex-col justify-center py-6">
-          <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand">
-            <KeyRound className="size-5" strokeWidth={1.5} aria-hidden />
-          </span>
-          <h1 className="mt-8 font-display text-[44px] leading-[1.05] tracking-tight">
-            {t("login.title")}
-          </h1>
-          {panel ? null : (
-            <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground">
-              {t("login.noAccount")}
-            </p>
-          )}
-
-          <div className="mt-10 grid gap-4 [@media(max-height:640px)]:mt-6">
-            {panel ? (
-              <PhoneConnectPanel
-                state={panel}
-                phone={isPhone}
-                onCancel={() => void phone.cancel()}
-                onRetry={() => void phone.start()}
-              />
-            ) : (
-              <>
-                {isPhone && w.status === "no-core" ? (
-                  <PhoneOption primary onStart={() => void phone.start()} />
-                ) : null}
-                <SignInAction status={w.status} />
-                {w.status !== "wrong-network" && !(isPhone && w.status === "no-core") ? (
-                  <PhoneOption primary={false} onStart={() => void phone.start()} />
-                ) : null}
-              </>
+        {/* Centred with my-auto, not justify-center, so a tall panel starts at the top and
+            scrolls inside this box instead of running under the footer (S-E2E-13b). */}
+        <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+          <div className="login-rise mx-auto my-auto flex w-full max-w-[400px] flex-col py-6">
+            <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand">
+              <KeyRound className="size-5" strokeWidth={1.5} aria-hidden />
+            </span>
+            <h1 className="mt-8 font-display text-[44px] leading-[1.05] tracking-tight">
+              {t("login.title")}
+            </h1>
+            {panel ? null : (
+              <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground">
+                {t("login.noAccount")}
+              </p>
             )}
-          </div>
 
-          {panel ? null : (
-            <Link
-              href="/start/"
-              className="group mt-6 inline-flex items-center gap-1.5 self-start text-[13.5px] text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="login-start-link"
+            <div className="mt-10 grid gap-4 [@media(max-height:640px)]:mt-6">
+              {panel ? (
+                <PhoneConnectPanel
+                  state={panel}
+                  phone={isPhone}
+                  onCancel={() => void phone.cancel()}
+                  onRetry={() => void phone.start()}
+                />
+              ) : (
+                <>
+                  {isPhone && w.status === "no-core" ? (
+                    <PhoneOption primary onStart={() => void phone.start()} />
+                  ) : null}
+                  <SignInAction status={w.status} />
+                  {w.status !== "wrong-network" && !(isPhone && w.status === "no-core") ? (
+                    <PhoneOption primary={false} onStart={() => void phone.start()} />
+                  ) : null}
+                </>
+              )}
+            </div>
+
+            {panel ? null : (
+              <Link
+                href="/start/"
+                className="group mt-6 inline-flex items-center gap-1.5 self-start text-[13.5px] text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="login-start-link"
+              >
+                {t("login.newToWallets")}
+                <span className="font-medium text-brand underline-offset-4 group-hover:underline">
+                  {t("login.startHere")}
+                </span>
+                <ArrowRight
+                  className="size-3.5 text-brand transition-transform group-hover:translate-x-0.5"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
+              </Link>
+            )}
+            {/* ADR 0055: connecting is accepting the terms, so say so where the button is. */}
+            <p
+              data-testid="login-agreement"
+              className="mt-5 text-[12.5px] leading-relaxed text-muted-foreground"
             >
-              {t("login.newToWallets")}
-              <span className="font-medium text-brand underline-offset-4 group-hover:underline">
-                {t("login.startHere")}
-              </span>
-              <ArrowRight
-                className="size-3.5 text-brand transition-transform group-hover:translate-x-0.5"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-            </Link>
-          )}
-          {/* ADR 0055: connecting is accepting the terms, so say so where the button is. */}
-          <p
-            data-testid="login-agreement"
-            className="mt-5 text-[12.5px] leading-relaxed text-muted-foreground"
-          >
-            {rich(t("login.agreement"), {
-              terms: (c) => (
-                <Link href="/terms/" className={agreeLinkCls}>
-                  {c}
-                </Link>
-              ),
-              risks: (c) => (
-                <Link href="/risks/" className={agreeLinkCls}>
-                  {c}
-                </Link>
-              ),
-              privacy: (c) => (
-                <Link href="/privacy/" className={agreeLinkCls}>
-                  {c}
-                </Link>
-              ),
-            })}
-          </p>
+              {rich(t("login.agreement"), {
+                terms: (c) => (
+                  <Link href="/terms/" className={agreeLinkCls}>
+                    {c}
+                  </Link>
+                ),
+                risks: (c) => (
+                  <Link href="/risks/" className={agreeLinkCls}>
+                    {c}
+                  </Link>
+                ),
+                privacy: (c) => (
+                  <Link href="/privacy/" className={agreeLinkCls}>
+                    {c}
+                  </Link>
+                ),
+              })}
+            </p>
 
-          {/* On very short screens the notes give way, so the page still never scrolls. */}
-          <ul
-            className="mt-10 grid gap-4 border-t data-[hidden]:hidden border-line-soft pt-8 text-[13.5px] text-muted-foreground [@media(max-height:720px)]:hidden"
-            data-hidden={panel ? "" : undefined}
-          >
-            <li className="flex gap-3">
-              <ShieldCheck
-                className="mt-0.5 size-4 shrink-0 text-brand"
-                strokeWidth={1.5}
-                aria-hidden
-              />
-              {t("login.noteKeys")}
-            </li>
-            <li className="flex gap-3">
-              <Wallet className="mt-0.5 size-4 shrink-0 text-brand" strokeWidth={1.5} aria-hidden />
-              {t("login.noteLost")}
-            </li>
-          </ul>
+            {/* On very short screens the notes give way, so the page still never scrolls. */}
+            <ul
+              className="mt-10 grid gap-4 border-t data-[hidden]:hidden border-line-soft pt-8 text-[13.5px] text-muted-foreground [@media(max-height:720px)]:hidden"
+              data-hidden={panel ? "" : undefined}
+            >
+              <li className="flex gap-3">
+                <ShieldCheck
+                  className="mt-0.5 size-4 shrink-0 text-brand"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                {t("login.noteKeys")}
+              </li>
+              <li className="flex gap-3">
+                <Wallet
+                  className="mt-0.5 size-4 shrink-0 text-brand"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
+                {t("login.noteLost")}
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <footer className="mx-auto flex w-full max-w-[400px] flex-wrap gap-x-6 gap-y-2 text-[13px] text-faint">
+        <footer className="mx-auto flex w-full max-w-[400px] shrink-0 flex-wrap gap-x-6 gap-y-2 pt-4 text-[13px] text-faint">
           <Link href="/how-it-works/" className="hover:text-foreground">
             {t("login.howItWorks")}
           </Link>
