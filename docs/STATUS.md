@@ -1,7 +1,7 @@
 # Status: where we are and what's left
 
 **Current phase: Phase 4, growth** (Phases 0–2 done; Phase 3 code done, its audit, bug bounty and mainnet deploy are owner/external; the Phase 1 milestone is deferred by the owner). Work lands on `abhijeet`.
-Last updated: 2026-12-08
+Last updated: 2026-12-25
 
 How to use this file:
 
@@ -62,7 +62,7 @@ How to use this file:
 
 ### Web (`apps/web`)
 
-- [x] Next.js 15 static export
+- [x] Next.js 15 static export (upgraded to Next.js 16 with Turbopack, ADR 0065)
 - [x] PWA manifest + service worker (app-shell cache, never caches RPC; icons generated at build)
 - [x] shadcn/ui init + "Gallery" theme tokens + fonts (ADR 0025, `docs/ui.md`)
 - [x] Placeholder cut-paper SVG piece set (`components/art`) + address-based avatar and circle-cover generator
@@ -163,6 +163,8 @@ How to use this file:
 - [x] Nominee (backup) wallet built (ADR 0016, 0056): `setNominee`, claim vote at 66%, notice of at least 30 days, payout through the exit queue to the nominee, any member action ends a claim; Backup wallet card, "You are the backup wallet for ...", claim cards on Votes, cancel alert; checklist reads `nomineeOf`; S-NOM-01..16, I-14, S-E2E-50/51; self-review in `docs/redteam/2026-11-16-nominee-review.md`
 - [x] Backup wallet events in the activity feed (en/hi/mr) and covered in the indexer; monitor reads batched with Multicall3 (200 circles = 4 requests, failing circle reported); one 45-subrequest budget per cron run across catch-up, monitor, webhook and reminders (ADR 0058); S-IDX-08..10, S-ACT-06, S-E2E-50 checks the feed
 - [x] No optional features (ADR 0063): circle history (activity, charts, loans list) only from the indexer, no RPC fallback; one `HistoryView` with error + Retry, stale with "last updated", and "catching up" for a circle the indexer hasn't reached (polls every 5 s until it has); `NEXT_PUBLIC_INDEXER_URL` (https), `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (65-byte P-256) and `NEXT_PUBLIC_WC_PROJECT_ID` required by every build, local ones too; `pnpm dev:local` always starts the indexer with a VAPID pair; reminders and phone sign-in have no hidden path; indexer `CONFIRMATIONS` 0; S-WEB-68/69, S-ACT-07..09, S-E2E-54/55. Owner: set all three Pages variables before the next build
+- [x] Next.js 16.5 with React 19.3 (ADR 0065): Turbopack builds dev and production, WalletConnect aliases moved to `turbopack.resolveAlias`, flat ESLint config, React Compiler lint rules on as errors (five places fixed, five named exceptions); static export unchanged apart from Next's new per-segment prefetch files; `scripts/fix-export-segments.mjs` undoes Next's Windows-only misnaming of those files (S-WEB-70..72)
+- [ ] Move the three mount-time storage reads (join request id, first-run checklist, reminders) to `use(browser())` or `useSyncExternalStore` and drop their lint exceptions (ADR 0065)
 
 ## Phase 5: USDC vaults + WealthKart L1
 

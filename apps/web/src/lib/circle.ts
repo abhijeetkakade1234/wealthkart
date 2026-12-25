@@ -494,6 +494,8 @@ export function useJoinRequest(id: Address | null, requestId: bigint | null) {
  */
 export function useChainNow(): number {
   const block = useBlock({ query: { refetchInterval: 15_000 } });
+  // Device time only until the first block arrives; the block query drives re-renders.
+  // eslint-disable-next-line react-hooks/purity
   return block.data ? Number(block.data.timestamp) : Math.floor(Date.now() / 1000);
 }
 

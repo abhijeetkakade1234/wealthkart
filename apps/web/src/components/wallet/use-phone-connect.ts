@@ -92,10 +92,12 @@ export function usePhoneConnect() {
 
   // Leaving the page mid-pairing drops the pending request.
   const pending = useRef<(() => void) | undefined>(undefined);
-  pending.current =
-    state.step === "preparing" || state.step === "waiting"
-      ? () => void connector?.cancelPending?.("cancelled")
-      : undefined;
+  useEffect(() => {
+    pending.current =
+      state.step === "preparing" || state.step === "waiting"
+        ? () => void connector?.cancelPending?.("cancelled")
+        : undefined;
+  });
   useEffect(() => {
     const counter = attempt;
     const cancelOnLeave = pending;

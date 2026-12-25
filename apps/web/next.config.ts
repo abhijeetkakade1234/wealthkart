@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { relative, sep } from "node:path";
+
 import type { NextConfig } from "next";
 
 /**
@@ -137,24 +140,33 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@wealthkart/rules"],
-  // A custom webpack() turns Next's build worker off by default; keep it on like before.
-  experimental: { webpackBuildWorker: true },
-  webpack(webpackConfig) {
-    // wagmi's walletConnect connector file (ADR 0060). `@wagmi/connectors` exports only a
-    // barrel of every connector, which would make webpack build Coinbase, MetaMask and Base
-    // code too. If a wagmi upgrade moves this file, the build fails here, loudly.
-    const walletConnectFile = require
-      .resolve("@wagmi/connectors/package.json", { paths: [require.resolve("wagmi")] })
-      .replace(/package\.json$/, "dist/esm/walletConnect.js");
-    webpackConfig.resolve.alias = {
-      ...webpackConfig.resolve.alias,
+  // Turbopack builds dev and production since Next 16 (ADR 0065); there is no webpack config.
+  turbopack: {
+    // Turbopack alias keys match the import exactly (webpack needed a trailing `$`).
+    resolveAlias: {
       // Core on your phone draws its own QR, so WalletConnect's AppKit modal (imported by the
-      // provider only with showQrModal) is never built or shipped.
+      // provider only with showQrModal) is never built or shipped (ADR 0060).
       "@reown/appkit/core": false,
-      "@wealthkart/wagmi-walletconnect$": walletConnectFile,
-    };
-    return webpackConfig;
+      "@wealthkart/wagmi-walletconnect": walletConnectFile(),
+    },
   },
 };
+
+/**
+ * wagmi's walletConnect connector file (ADR 0060), as a relative path from this folder with
+ * forward slashes, the form Turbopack documents for alias targets on every OS. `@wagmi/connectors` exports only a barrel of every connector, which would make
+ * the bundler build Coinbase, MetaMask and Base code too, and its `exports` map hides the
+ * single file. If a wagmi upgrade moves the file, the build fails here, loudly.
+ */
+function walletConnectFile(): string {
+  const file = require
+    .resolve("@wagmi/connectors/package.json", { paths: [require.resolve("wagmi")] })
+    .replace(/package\.json$/, "dist/esm/walletConnect.js");
+  if (!existsSync(file)) {
+    throw new Error(`wagmi's walletConnect connector moved: ${file} is missing (ADR 0060).`);
+  }
+  const rel = relative(__dirname, file).split(sep).join("/");
+  return rel.startsWith(".") ? rel : `./${rel}`;
+}
 
 export default nextConfig;

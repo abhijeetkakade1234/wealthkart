@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Clock, LoaderCircle, RefreshCw, Smartphone, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/kit";
 import type { PhoneStep } from "@/components/wallet/use-phone-connect";
@@ -14,13 +14,18 @@ import "@/i18n/en/login";
 const linkCls =
   "font-medium text-brand underline-offset-4 transition-colors hover:underline focus-visible:underline";
 
-/** True on phones and tablets, false on computers. Read once on the client. */
+const neverChanges = () => () => {};
+
+/**
+ * True on phones and tablets, false on computers. False in the static HTML and during
+ * hydration, then read on the client (the device doesn't change while the page is open).
+ */
 export function useIsPhone() {
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    setPhone(isPhoneDevice(navigator.userAgent, navigator.maxTouchPoints));
-  }, []);
-  return phone;
+  return useSyncExternalStore(
+    neverChanges,
+    () => isPhoneDevice(navigator.userAgent, navigator.maxTouchPoints),
+    () => false,
+  );
 }
 
 /** The entry button: primary on a phone without the extension, quiet everywhere else. */

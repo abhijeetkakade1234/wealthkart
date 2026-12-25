@@ -188,6 +188,8 @@ export function StateView(props: StateViewProps) {
 
     case "stale": {
       const savedAt = typeof props.savedAt === "number" ? props.savedAt : props.savedAt.getTime();
+      // "Saved N minutes ago" is read at render on purpose (the note has suppressHydrationWarning).
+      // eslint-disable-next-line react-hooks/purity
       const minutes = Math.max(0, ((props.now ?? Date.now()) - savedAt) / 60_000);
       return (
         <div className={cn("space-y-4", props.className)} data-state="stale">

@@ -286,7 +286,7 @@ Navigation: bottom tab bar on mobile (Home · Pay · Loans · Votes · More), ci
 
 ```
 wealthkart/
-├── apps/web/            Next.js 15 PWA (App Router, static export, TS, Tailwind, shadcn/ui, wagmi/viem)
+├── apps/web/            Next.js 16 PWA (App Router, static export, TS, Tailwind, shadcn/ui, wagmi/viem)
 │   └── app/
 │       ├── page.tsx             Landing (/)
 │       └── app/                 Wallet-gated app (/app/…)

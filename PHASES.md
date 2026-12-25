@@ -3,7 +3,7 @@
 Where WealthKart is, phase by phase. The open items for right now are in [TODO.md](TODO.md).
 Every task with its tick box is in [docs/STATUS.md](docs/STATUS.md); what each phase is for is in [PLAN.md](PLAN.md) §5.
 
-Last updated: 2026-12-08
+Last updated: 2026-12-25
 
 | Phase | What it delivers                                                                   | Status                                                                                                                                                                                                                               |
 | ----- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -31,10 +31,12 @@ Done:
 - Sign in with Core on your phone (ADR 0060): a QR code on computers, a direct link into the Core app on phones, through WalletConnect, loaded only when tapped
 - No optional features (ADR 0063): circle history comes only from the indexer, and every screen built from it says plainly when the indexer is down, behind or still reading a new circle; every build needs the indexer, the reminder key and the phone sign-in id
 - Hindi and Marathi (ADR 0057): every app screen, sign-in and the checklist, switchable in the header or Settings and remembered on the device; the landing page, `/start` and `/how-it-works` also at `/hi/` and `/mr/` for search engines
+- Next.js 16 with React 19.3 (ADR 0065): production builds with Turbopack in about 1.5 minutes instead of 7.5, same static pages and routes, stricter React lint rules
 
 Left:
 
 - A native speaker reviews the Hindi and Marathi wording before mainnet
+- Three screens still read device storage in an effect after loading; move them to the React 19.3 pattern (ADR 0065)
 
 ## Phase 2 (done)
 
