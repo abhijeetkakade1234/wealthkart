@@ -71,6 +71,7 @@ export function useReminders() {
   // Browser facts only exist after mount (static export).
   useEffect(() => {
     const s = pushSupport(browserFacts());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount (ADR 0065)
     setSupport(s);
     setPermission(s === "ready" ? Notification.permission : null);
     setDevice(readDevice());

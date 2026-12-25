@@ -50,6 +50,8 @@ function useRememberedRequest(circle: Address | null, account: Address | undefin
     if (!key) return;
     try {
       const raw = sessionStorage.getItem(key);
+      // Storage is read after mount so the static HTML never depends on it (ADR 0065).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setId(raw ? BigInt(raw) : null);
     } catch {
       setId(null);

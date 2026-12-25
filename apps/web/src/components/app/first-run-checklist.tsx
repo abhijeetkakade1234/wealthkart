@@ -40,6 +40,7 @@ export function FirstRunChecklist({ inCircle }: { inCircle: boolean | undefined 
 
   // Stored per wallet; read after mount so the static HTML never depends on storage.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(address ? readFirstRun(address) : null);
   }, [address]);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Share2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import type { Address } from "viem";
 
 import { Button } from "@/components/kit";
@@ -10,18 +10,25 @@ import { inviteLink } from "@/lib/membership";
 import { notify } from "@/lib/toast";
 import "@/i18n/en/membership";
 
+const neverChanges = () => () => {};
+
 /**
  * "Invite a friend": a link that carries only the circle address and who invited (RT-04:
  * no secret codes). The friend asks to join, and the members vote.
  */
 export function InviteCard({ circle, me }: { circle: Address; me: Address }) {
   const { t } = useT();
-  const [origin, setOrigin] = useState("");
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => {
-    setOrigin(window.location.origin);
-    setCanShare(typeof navigator.share === "function");
-  }, []);
+  // Browser facts: empty in the static HTML and during hydration, real on the client.
+  const origin = useSyncExternalStore(
+    neverChanges,
+    () => window.location.origin,
+    () => "",
+  );
+  const canShare = useSyncExternalStore(
+    neverChanges,
+    () => typeof navigator.share === "function",
+    () => false,
+  );
   const link = origin ? inviteLink(origin, circle, me) : "";
 
   async function copy() {

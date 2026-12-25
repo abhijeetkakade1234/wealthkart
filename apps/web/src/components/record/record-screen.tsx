@@ -4,7 +4,7 @@ import { shortAddress } from "@wealthkart/sdk";
 import { BadgeCheck, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Avatar } from "@/components/art";
 import { LanguageMenu } from "@/components/app/language-switcher";
@@ -28,12 +28,14 @@ export function RecordScreen() {
   const fromUrl = parseAddress(params.get("address"));
   const wallet = fromUrl ?? (connected ? (connected as `0x${string}`) : null);
   const [input, setInput] = useState(fromUrl ?? "");
+  // A new address in the URL fills the box (adjusting state on a prop change, not in an effect).
+  const [seenFromUrl, setSeenFromUrl] = useState(fromUrl);
+  if (fromUrl !== seenFromUrl) {
+    setSeenFromUrl(fromUrl);
+    if (fromUrl) setInput(fromUrl);
+  }
   const r = useRecord(wallet);
   const { t, formatDate } = useT();
-
-  useEffect(() => {
-    if (fromUrl) setInput(fromUrl);
-  }, [fromUrl]);
 
   function look(e: React.FormEvent) {
     e.preventDefault();
