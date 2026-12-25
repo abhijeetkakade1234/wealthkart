@@ -428,6 +428,9 @@ Worker tests in `workers/indexer/test/push-*.test.ts` (D1 on node:sqlite); app t
 - S-WEB-67 Replaced by S-WEB-68 (local builds are no longer exempt, ADR 0063)
 - S-WEB-68 Every build, local ones included, stops with a plain message naming the setting and the deploy step when `NEXT_PUBLIC_INDEXER_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` or `NEXT_PUBLIC_WC_PROJECT_ID` is missing or blank; all missing ones are listed at once (ADR 0063)
 - S-WEB-69 A malformed setting stops the build too: an indexer URL that isn't `https://` (plain http only for a local indexer with a local chain) or isn't a URL; a VAPID key that isn't base64url, isn't 65 bytes (a pasted private key) or doesn't start with 0x04
+- S-WEB-70 A Windows build's prefetch files (Next 16 writes `__next.<segment>/.../__PAGE__.txt` folders there) are moved to the dotted names the browser asks for (`__next.<segment>.....__PAGE__.txt`); pages, `_tree` and layout files beside them are untouched (ADR 0065)
+- S-WEB-71 On a Linux-style export (CI, Cloudflare Pages) the segment fix changes nothing, and running it twice is safe
+- S-WEB-72 The segment fix stops with a message instead of overwriting a file that already has the dotted name
 
 ### Landing page (S-LAND)
 

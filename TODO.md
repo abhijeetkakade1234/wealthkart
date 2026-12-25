@@ -2,7 +2,7 @@
 
 What's open right now. Phase-level progress is in [PHASES.md](PHASES.md); the full checklist is in [docs/STATUS.md](docs/STATUS.md).
 
-Last updated: 2026-12-08
+Last updated: 2026-12-25
 
 ## Done in Phase 1
 
@@ -59,6 +59,8 @@ Last updated: 2026-12-08
 - [x] Configurable E2E ports so parallel runs can't clash (`pnpm e2e:isolated`, ADR 0053)
 - [x] `pnpm rehearse:fuji`: the whole Fuji deploy rehearsed on a fork of Fuji, with a pass/fail checklist (ADR 0061)
 - [x] No optional features: history only from the indexer (plain error, stale and catching-up states), indexer URL, VAPID key and WalletConnect id required by every build (ADR 0063)
+- [x] Next.js 16 with React 19.3: Turbopack builds, flat ESLint config, React Compiler lint rules on (ADR 0065)
+- [ ] Move the three mount-time storage reads (join request id, first-run checklist, reminders) to `use(browser())` or `useSyncExternalStore` and drop their lint exceptions (ADR 0065)
 
 ## Owner actions (saved for after all phases are coded)
 

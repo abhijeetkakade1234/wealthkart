@@ -86,6 +86,7 @@ Contract deploys: **manual workflow** with environment approval (Fuji / mainnet)
 - Money is `bigint` (wei) everywhere in TS; format only at display
 - Contracts: Solidity pinned version, OpenZeppelin, checks-effects-interactions, `ReentrancyGuard` on value transfers, custom errors, events for every state change (the indexer depends on them), NatSpec on all externals
 - No loops over members in write paths (ADR 0015)
+- Web: Next.js 16 builds dev and production with Turbopack (ADR 0065). No `webpack()` hook in `next.config.ts`; module aliases go in `turbopack.resolveAlias`. Lint is the ESLint CLI with the flat `eslint-config-next` configs, and the React Compiler rules from `eslint-plugin-react-hooks` 7 are errors: fix the code (state from a prop change during render, `useSyncExternalStore` for browser facts); a real exception is one `eslint-disable-next-line` with its reason
 - Circle contracts are immutable (ADR 0020): no proxies, no `delegatecall` to mutable targets. Every new factory version ships with migration tests (old circle → new circle, balances and shares identical)
 
 ## 8. Secrets and config
