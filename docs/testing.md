@@ -45,6 +45,17 @@ Known gaps:
 - I-12u (USDT circles, ADR 0046) `token.balanceOf(vault) >= totalAssets - loansOutstanding + totalWithdrawable`, and equal to it plus tokens sent straight to the vault; run with random installments, loans, interest, repayments, exits, withdrawals, donations and Tether-style freezes (`CircleVault.usdtInvariant.t.sol`)
 - I-13 The exit queue is a consistent linked list of live exits; exactly the queued members are flagged `exiting`, and `voterCount` leaves them out (ADR 0043)
 - I-14 (ADR 0056) An open nominee claim is an open `Kind.Claim` request about a dormant member, asked by that member's current nominee, with `yes + no <= eligible`; an approved one is a live queue entry of a dormant member paid to the nominee who asked; never both; a member who left has no nominee. Run with random dormancy, claims, votes, cancels, wakes, payments, exits and payouts (`CircleVault.nomineeInvariant.t.sol`, plus nominee actions in the exits invariant), with the solvency invariant I-12 counting the nominee's `withdrawable`
+- I-15..I-24 (fund-safety campaign, ADR 0062, 0064, `CircleVault.fundSafetyInvariant.t.sol`): one handler mixes every member action across a circle's whole life, for AVAX and USDT, with wallets that refuse AVAX, burn gas or return-bomb, Tether-style freezes, a token fee up to 1% and forced money. Six suites: AVAX and USDT, each with honest borrowers or borrowers who walk away in the wind-down, plus the two gridlock shapes of I-24
+- I-15 Conservation, exact: vault balance = `totalAssets - loansOutstanding + Σ withdrawable + forced money`
+- I-16 `loansOutstanding` = Σ open principal ≤ `totalAssets`
+- I-17 Σ shares = `totalShares`; Σ stakes at NAV ≤ `totalAssets`; what nobody can take is only rounding dust (≤ TA × 1e6 / TS + one unit per member); no assets without shares
+- I-18 No payout (exit, batch, upkeep, dissolution claim) lowers the stake of a member who stays
+- I-19 The guardian pause ends within 14 days of its start, and is off once the guardian role ends
+- I-20 `loanTies` and `frozen` are exact for every member (a stale tie would lock a member in)
+- I-21 `memberCount`, `voterCount`, `dormantCount`, `exitsWaiting` and the queue length are exact; `voterCount` leaves out frozen members (ADR 0064)
+- I-22 Liveness from every state (snapshot probe): `processExits(60)` with 15M gas never reverts; refused payouts can be pulled by a wallet that accepts; a member with no loan ties who asks to exit is paid when the notice ends, or waits only because money is lent out
+- I-23 Liveness after every run (`afterInvariant`): every member gets out (exits or dissolution claims; defaults settled by vote or, after the grace, by anyone), refused payouts are pulled, and the vault ends holding only forced money
+- I-24 No quorum gridlock (RT-FS-02, ADR 0064; snapshot probe from every state): open votes close; every member in the base who can't vote is voted dormant by those who can, and each such vote passes when every eligible member says yes; then a fresh rule change has exactly the members who can vote in its base and passes when they all say yes. Also run in two gridlock-shaped suites: 3 founders with no room to join and quorum 67% (borrowers walk away), and 4 founders, quorum 75%, dormant after 3 (USDT)
 
 ## Scenario catalogue
 
@@ -203,6 +214,26 @@ Known gaps:
 - S-ACCT-12 G1 replay: interest earned ₹8,65,375 = net Debit + outstanding; the sheet's two outstanding copies agree
 - S-ACCT-13 G1 replay: fund XIRR Apr-18..Nov-26 ≈ 9.06% a year (installments on the 10th, value on 30 Nov 26)
 
+### Fund safety (S-FS, ADR 0062)
+
+From [`redteam/2026-12-07-fund-safety.md`](redteam/2026-12-07-fund-safety.md). Tests: `CircleVault.fundSafety.t.sol`, `CircleVault.gasBounds.t.sol`, `CircleVault.g1Lifecycle.t.sol`, `CircleVault.fundSafetyInvariant.t.sol`, `libraries/MathSymbolic.t.sol`.
+
+- S-FS-01 The fund-safety handler is deep: a fixed 2,500-call walk reaches votes, loans and paid exits with every invariant checked, then winds the circle down (all four suites)
+- S-FS-02 Wallets that refuse AVAX, burn all gas or return-bomb sit at the front of the exit queue → one batch pays everyone behind them; their payouts wait in `withdrawable` and arrive in full once the wallets accept
+- S-FS-03 (USDT) Tether freezes the first member in the queue and turns on a 1% fee → the rest are paid; the frozen member's `withdraw` fails until unfrozen, then pays; books match the token balance
+- S-FS-04 The guardian pauses and disappears → exits, installments, interest, repayments keep working; loans and joins wait; the pause ends by itself after 14 days; no second pause within 90 days
+- S-FS-06 (RT-FS-01) Two defaulted loans freeze four of six members; the honest member's exit waits for cash and no vote can reach quorum → after `SETTLE_GRACE_MONTHS` anyone settles both loans with no vote, the honest member is paid every wei left and the vault ends empty
+- S-FS-06b Inside the grace a settle still needs a vote (an outsider is refused); a borrower who cures keeps their shares and can't be settled later
+- S-FS-07 (RT-FS-02) 5 founders, quorum 60%: a defaulted borrower and guarantor are frozen and a third member dies → the frozen pair are out of the base, the dormant vote passes on the two honest votes, the dead member's heir claims and is paid
+- S-FS-08 (RT-FS-02) 4 founders, quorum 75%, two lost wallets: each dormant vote has the other lost member in its base → at the end of the window the votes cast decide, both go dormant, and a rule change passes again (app: unit test and E2E S-E2E-FS-08)
+- S-FS-08b The dormant fallback follows the votes cast: one yes and one no at the end of the window is rejected
+- S-FS-09 A member frozen and unfrozen while a vote runs: the count drops and comes back, they can't vote on the open request (fresh stamp), `yes + no <= eligible`, the others carry it, and a new request counts them again
+- S-FS-10 Freeze, dormant, unfreeze and wake in that order: `voterCount` matches the members after each step (no double removal or double add)
+- S-FS-11 Nobody left who can vote (all frozen or dormant) → a nominee claim is refused (`NoOtherVoters`), never passed with no votes; after the settle grace it opens and passes
+- S-FS-GAS-01..06 Gas at the bounds, storage cold: 50-member creation; `processExits(50)` over 49 gas-burning AVAX exits and 49 USDT exits; `claimExit` by the 49th in the queue; `performUpkeep`; 20 open join requests, 29 open loan requests and their paginated reads; `payInterest` after 6 years and `contribute` 10 years behind; 50 dissolution claims. Every call under 8M (half a C-Chain block)
+- S-FS-LIFE-01 A G1-like circle lives eight years (late payments, holidays, 20+ loans with guarantors, one default settled by vote, a leaver, a newcomer, a rule change), then dissolves: at every month-end balance = books, and at the end the vault holds exactly 0 and every wei is back in a wallet
+- S-FS-MATH Symbolic (Halmos) and fuzz: deposit-then-exit never profits; one or two stakes never exceed assets; an exit never dilutes stayers; shares are monotone; the exit fee rounds for the circle; late fees are bounded, monotone in time and never raised by a holiday; periods are monotone and contain their timestamp. Halmos timed out on all of them (non-linear maths; see the fund-safety report), so the fuzz mirrors are what runs
+
 ### Circle lifecycle (S-LIFE)
 
 - S-LIFE-01 Circle with 1 or 2 members → borrowing needs ≥ 3 members (the borrower can't vote, so someone else must)
@@ -238,6 +269,7 @@ Known gaps:
 - S-UX-10 Longest display name (20 chars) and 7-digit amounts → no overflow at 360 px width
 - S-UX-11 Offline → banner, writes disabled, reads from cache marked stale
 - S-UX-12 Reduced motion → no animations, all state changes still visible
+- S-UX-13 Every loading spinner turns a composited wrapper at an even size, so it stays steady and smooth while a transaction keeps the page busy
 
 ### Reputation (S-REP)
 
@@ -266,7 +298,13 @@ Known gaps:
 - S-USDT-09 Gas sweep, USDT circle (RT-USDT-01 / M-1, ADR 0050): as S-EXIT-14b → every call pays ≥ 1 exit or reverts only `ExitGasTooLow`; never `PayoutGasTooLow`; monotonic in gas
 - S-USDT-10 Tether turns on a 0.01% fee (RT-USDT-02, ADR 0050) → `contribute`, `payInterest` and `repay` succeed and count as paid in full; `TokenFeeAbsorbed` emitted; `totalAssets` short by exactly the fee; for a repayment `loansOutstanding` drops by the full amount; I-12u holds. S-USDT-10b: exactly 1% is absorbed, 2% reverts `TokenAmountMismatch`
 - S-USDT-11 "Get test USDT" shows only when the build isn't mainnet, it targets chain 43113, the factory has a USDT and that token answers `MINT_CAP()` > 0; one tap asks for 1,000 USDT or the cap if lower (ADR 0053)
+- S-USDT-12 C-Chain fork, opt-in with `AVAX_FORK_RPC` (ADR 0059): a fresh address approves 52 USDt to a spender, then 75 (non-zero to non-zero), then 1, then 0 on the real USDt `0x9702…A8c7`; every approve succeeds and `allowance` follows. Without the env var the test is skipped. If it ever fails, the app must approve 0 first when the allowance is non-zero and too small
 - S-DEPLOY-01 `DeployFactory.s.sol` on chain 43114 (RT-USDT-06, ADR 0050) → reverts without `CONFIRM_MAINNET=yes`, with a USDT other than C-Chain USDt, or with the mock token
+- S-DEPLOY-02 The indexer deploy check (`workers/indexer/scripts/check-deploy-config.mjs`, run by the workflow and the rehearsal, ADR 0061) refuses the committed `wrangler.toml` for fuji and mainnet, naming `database_id`, `FACTORY` and `FROM_BLOCK`
+- S-DEPLOY-03 Filling the fuji section as docs/deploy.md step 3 says passes the check; mainnet stays refused; nothing else in the file changes
+- S-DEPLOY-04 `FROM_BLOCK = "0"` is refused even when the database id and factory are filled
+- S-DEPLOY-05 The mainnet section is read only up to `[env.e2e]`, so the e2e section's values never count
+- S-DEPLOY-06 A malformed factory address and an unknown network are refused
 
 ### Analytics and activity (S-ACT)
 
@@ -274,7 +312,11 @@ Known gaps:
 - S-ACT-02 Monthly series: each installment counts in the month it's for; value accumulates; the share index starts at 1.00 and fees lift it
 - S-ACT-03 Heatmap squares: before joining, on time, late, paid after a holiday, missed (holiday months only after the next due moment), due, upcoming, dormant (between dormant and wake)
 - S-ACT-05 Activity feed: every known event becomes one plain sentence, newest first; join and dormant votes name who they're about; filter by type; search names, addresses and tx hashes
-- S-ACT-04 Event reading: lifetime split into RPC-sized block ranges; very old circles keep the newest chunks and say so; only known events are used
+- S-ACT-04 Event reading: only known events are used (the RPC block-range reader is gone, ADR 0063)
+- S-ACT-06 Backup wallet events read as plain sentences: naming or removing a backup wallet, the claim, votes on it (whose share), the result (a pass told once), a cancel and the payout; searchable by the backup wallet's address (ADR 0058)
+- S-ACT-07 History only from the indexer (ADR 0063): an indexer error (5xx, network failure, no URL) or an indexer on another chain throws instead of reading the RPC or returning an empty history
+- S-ACT-08 The indexer answers `known: false` (a circle created a moment ago, or a fresh indexer): the client returns "catching up" after one request, with no logs
+- S-ACT-09 History widget states: loading until the first answer; error with Retry if the indexer fails before any data; a failed refresh keeps the last copy as stale with when it was fetched; more than 150 blocks behind is stale, dated by the newest indexed block; catching up shows a loader and the catching-up message (not an error, not an empty list); fast polling (5 s) while catching up or behind, 30 s when level
 
 ### Indexer (S-IDX)
 
@@ -283,8 +325,11 @@ Known gaps:
 - S-IDX-03 Re-running changes nothing; stops at the chunk limit and resumes next time
 - S-IDX-04 Pages results; rejects bad addresses and paging values; 404 and 405 for other routes and methods
 - S-IDX-05 RPC down: answers from what is already indexed
-- S-IDX-06 App client: revives bigints, pages through, ignores logs past the first page's cursor, ignores an indexer on another chain
+- S-IDX-06 App client: revives bigints, pages through, ignores logs past the first page's cursor (an indexer on another chain is an error, S-ACT-07)
 - S-IDX-07 D1 soft size limit: the indexer stops storing new events and its cursor, `/v1/health` reports `full` and the size; no limit keeps indexing
+- S-IDX-08 Backup wallet events (`NomineeSet`, `NomineeClaimRequested`, `NomineeClaimApproved`, `NomineeClaimCancelled`, `NomineePaid`, ADR 0056) logged by a circle are decoded by the real viem reader, stored and served by the API with their arguments (ADR 0058)
+- S-IDX-09 The monitor reads 200 circles (AVAX and USDT) in 4 Multicall3 `aggregate3` calls; a circle whose calls revert (or whose token balance can't be read) gets an `unreadable` alert while the others are checked; a circle without `asset()` counts as AVAX; alerts resolve once fixed; an RPC that is down skips the batch without alerts; a short budget checks one batch and the next run carries on (ADR 0058)
+- S-IDX-10 One subrequest budget per cron run (45): the counted fetch refuses past the limit; a far-behind catch-up stops inside its share and resumes next minute; a run with 200 circles, a long catch-up and 10 wallets x 3 devices of reminders stays under 45 and sends the rest next minute (ADR 0058)
 - S-NET-01 the network comes from the environment: empty or `fuji` is Fuji, `mainnet` is Avalanche, any other value fails the build (ADR 0051)
 
 ### Reminders (S-REM, ADR 0052)
@@ -378,6 +423,16 @@ Worker tests in `workers/indexer/test/push-*.test.ts` (D1 on node:sqlite); app t
 - S-WEB-61 One stake, one loan (ADR 0043): borrowers with a live request or loan and guarantors who accepted one are tied, so the guarantor picker leaves them out and a guarantor can't ask; asking is also refused while you've asked to leave; a loan's own `defaultAfter` decides when it can be marked as defaulted
 - S-WEB-62 Circle asset helpers (ADR 0046): `vault.asset()` zero = AVAX/18 decimals, else USDT/6; amounts format, parse (extra decimals refused) and chart in the right unit; loan, rule and CSV text name the circle's asset
 - S-WEB-63 Create form (ADR 0045, 0046): AVAX by default with a cap of 12; USDT parses 6 decimals and sends `asset = 1`; caps 2 and 51 refused, 3 and 50 accepted, a note above 20; more starting members than the cap refused
+- S-WEB-64 Core on your phone (ADR 0060, 0063): every build has the WalletConnect connector next to the extension; the project id is read at build time, trimmed
+- S-WEB-65 The phone path is Core only: no WalletConnect modal or wallet list, no telemetry, `core://wc?uri=` deep link with the pairing uri encoded, phones (and iPads that say Mac) get the link, computers the QR
+- S-WEB-66 WalletConnect code loads only when used: page-load checks answer without loading it; connect loads it with the target chain and remembers the session; reload restores it and forgets a session Core no longer has; Cancel and expiry stop a waiting pairing and drop the proposal; disconnect and a phone-side end clear the flag
+- S-WEB-67 Replaced by S-WEB-68 (local builds are no longer exempt, ADR 0063)
+- S-WEB-68 Every build, local ones included, stops with a plain message naming the setting and the deploy step when `NEXT_PUBLIC_INDEXER_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` or `NEXT_PUBLIC_WC_PROJECT_ID` is missing or blank; all missing ones are listed at once (ADR 0063)
+- S-WEB-69 A malformed setting stops the build too: an indexer URL that isn't `https://` (plain http only for a local indexer with a local chain) or isn't a URL; a VAPID key that isn't base64url, isn't 65 bytes (a pasted private key) or doesn't start with 0x04
+- S-WEB-70 A Windows build's prefetch files (Next 16 writes `__next.<segment>/.../__PAGE__.txt` folders there) are moved to the dotted names the browser asks for (`__next.<segment>.....__PAGE__.txt`); pages, `_tree` and layout files beside them are untouched (ADR 0065)
+- S-WEB-71 On a Linux-style export (CI, Cloudflare Pages) the segment fix changes nothing, and running it twice is safe
+- S-WEB-72 The segment fix stops with a message instead of overwriting a file that already has the dotted name
+- S-WEB-73 Create-circle form: every field but the friends list is required and starred; an empty box says "Fill this in" instead of counting as 0; pressing Create with problems lists each field and moves to the first one; inputs in the two-column grids line up
 
 ### Landing page (S-LAND)
 
@@ -460,9 +515,10 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-11 Circle created with "missed months before a dormant vote" = 1; a member stops paying; another member sees "Missed N months" and starts a vote from the members table; a third member's yes settles it; the table shows "Dormant, payments paused"
 - S-E2E-12 The dormant member sees "Your payments are paused", the Pay page explains paying brings them back, and "I'm back" wakes them
 - S-E2E-16 Activity page from the nav: on-time and late payments and joins are listed with Snowtrace links; the Payments filter and a search update the list and the URL
-- S-E2E-15 Two members pay (one on time, one late); the circle page shows the summary line, the three charts (each readable as a table) and the heatmap with one on-time and one late square; the home page shows portfolio totals and each circle's share
+- S-E2E-15 A circle created after the due day (the test moves chain time past the 10th first, so the result never depends on the run date); next month two members pay (one on time, one late); the circle page shows the summary line, the three charts (each readable as a table) and the heatmap with one on-time and one late square; the home page shows portfolio totals and each circle's share
 - S-E2E-14 A circle name that looks like a web address is refused by the create form before anything is sent; a member voted in shows "can vote after 2 more payments"; a join card shows the inviter's open invites
 - S-E2E-13 The sign-in page fits one screen with no scrolling on a small phone, a laptop and a desktop; Back returns to the previous page on this site, or home
+- S-E2E-13b Nothing on the sign-in page runs under the footer links at seven common laptop, desktop and phone sizes; a panel too tall for the screen scrolls inside its own box
 - S-E2E-18 A member asks to leave from the circle page: the dialog shows the 30-day notice and today's value; the card shows the notice with UTC and local time and "Stay in the circle"; after the chain passes the notice, "Collect my share" pays out, vault value goes down and the member count drops
 - S-E2E-19 The guardian pauses from a confirm dialog that explains the 14-day and 90-day limits; the banner shows on the overview and Pay pages for everyone, only the guardian gets Unpause, another member can still ask to leave, and Unpause ends it
 - S-E2E-20 A rule change (notice 30 to 14 days) is proposed from the dialog, an out-of-bounds fee is refused before sending, a second member's yes passes it, the banner shows "New rules apply on" and members see they can leave before the new rules start; after the wait "Apply new rules" works and the rules card shows 14 days
@@ -472,15 +528,38 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-24 A month later the borrower pays the exact interest from the loan panel, then repays in full from the Repay dialog; the panel returns to "no loan" and the activity feed's Loans filter lists the interest and the repayment
 - S-E2E-25 A borrower names a guarantor in the dialog (the limit counts both savings); the card shows "not agreed yet"; after two yes votes it waits for the guarantor, who sees the notice explaining what backing means, clicks "Back this loan", and the AVAX reaches the borrower
 - S-E2E-26 After two months of unpaid interest another member sees "Interest 2 months late", marks the loan as defaulted from a confirm dialog, the row turns to default with "Ask the circle to settle", and the borrower sees the frozen notice with how to lift it
+- S-E2E-27 USDT loan (ADR 0059): a USDT circle of three founders with month one paid; the borrower asks for 50 USDT (limit and monthly interest shown in USDT); two members vote yes in their own browsers and exactly 50 USDT reaches the borrower; a month later "Pay interest 0.50 USDT" goes approve then pay (both steps done, exact amount, no allowance left); with 49.50 USDT left "Repay 50.00 USDT" first says plainly that the wallet is short (approve step failed, nothing sent to the wallet); after a top-up it goes approve then repay, the panel returns to "no loan", exactly 50.50 USDT left the wallet across both, the wallet was asked for approve, payInterest, approve, repay and nothing else, and the Loans filter of the activity feed shows both in USDT
+- S-E2E-28 Approve retry (ADR 0059): a member with a leftover allowance too small for the installment presses Pay; the approve goes out once straight over it (no reset to 0) and is mined; she rejects the pay step in the wallet; the step list shows approve done and pay failed with "You cancelled this in Core. Nothing was sent.", no USDT left her wallet and the allowance is 52 USDT; pressing Pay again asks the wallet only for the payment (no second approve), she's all paid up, 50 USDT left and 2 USDT of allowance remain
 - S-E2E-31 Start a USDT circle: USDT is offered (factory has one), the freeze and AVAX-for-gas warning shows, amounts are in USDT; the Pay page says the wallet has too little USDT; after the faucet mint the member pays in two steps (approve up to installment plus both fees, then pay), exactly 50.00 USDT leaves the wallet, 2 USDT of allowance is left, and the overview shows the USDT badge and amounts
 - S-E2E-32 The create form refuses member caps of 2 and 51 before sending and notes slower votes above 20; a cap of 50 creates an AVAX circle with `maxMembers = 50` and the AVAX badge
 - S-E2E-33 From Settings, "Turn on reminders" asks the browser, Core signs once, and the card shows "On" for the wallet; the new circle is on in the per-circle list, switching it off survives a reload; "Send a test" reaches the (fake) push service encrypted (aes128gcm) with a VAPID header; "Turn off on this device" goes back to off
 - S-E2E-34 The circle page's Reminders card turns reminders on for that circle; switching "Votes waiting for you" off survives a reload while the others stay on
 - S-E2E-35 Notifications blocked, a browser without Web Push and iPhone Safari outside the Home Screen each show what to do instead of a broken button; saying no at the browser prompt leaves reminders off with a plain note
 - S-E2E-36 When the push service says a device is gone (410), the test button says so and the card is back to "Turn on reminders"
-- S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
+- S-E2E-50 A member adds a backup wallet from the circle page (her own address is refused before sending); the outsider opens the circle link and reads "You are the backup wallet for CarolK"; Carol misses a month and is voted dormant; the backup wallet asks for her share; the claim shows on Votes with "needs 66% yes" and passes; Carol sees the claim alert with Cancel; after the notice the backup wallet pays out to itself and the member count drops. The activity page, searched by the backup wallet's address, shows naming, the claim, the pass and the payout in plain words (read through the indexer, ADR 0058). A wallet with no circles sees the checklist's backup item as a chain read (no tick button)
 - S-E2E-51 A dormant member who is fine sees "Someone asked for your share", can't change the backup wallet while it runs, cancels the claim, and is no longer dormant
+- S-E2E-52 On a computer, sign-in shows "Use Core on your phone" (under Connect Core with the extension, under Get Core without); nothing goes to WalletConnect before the tap; tapping shows a QR code, "Waiting for Core", a 5-minute countdown and the relay note, still on one screen; Cancel returns and a second try gets a fresh code; after 5 minutes the code says it expired and offers a new one. The relay is stubbed in the page
+- S-E2E-53 On a phone browser the phone option leads; tapping it shows "Open Core" with a `core://wc?uri=` link carrying a real pairing uri and no QR; Cancel returns
+- S-E2E-54 The indexer answers 500: the activity page and the circle charts show "We can't load this circle's history right now" with Retry, never an empty feed; the rest of the page works; once the indexer is back, Retry brings the history in (ADR 0063)
+- S-E2E-55 The indexer is unreachable (connection refused): the same error and Retry recovers. The indexer 200 blocks behind: the feed stays with "Showing saved data from ..." and Refresh, which clears it once caught up. The indexer hasn't reached the circle (`known: false`): the charts say the history is being read (no error) and fill in by themselves, without a click, once it has
+- S-E2E-56 Create-circle form: inputs side by side line up, required fields are starred, an emptied box says "Fill this in" on leaving it, and pressing Create with problems lists each field, focuses the first and sends nothing
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
+
+### Fuji deploy rehearsal (S-REH, ADR 0061)
+
+`pnpm rehearse:fuji`: anvil forks Fuji, the workflow's deploy script and indexer settings check run, the indexer starts from a filled copy of `wrangler.toml`, and the site is built like Pages. Then `apps/web/e2e/rehearsal.e2e.ts` runs (not part of `pnpm e2e`).
+
+- S-REH-01 The Fuji build signs in with Core; no wrong-network message or switch button; the indexer reports chain 43113
+- S-REH-02 An AVAX circle is created on the forge-deployed factory; a second wallet opens the circle link and accepts its founder invite; the circle shows 3 members
+- S-REH-03 Next month each member pays the installment (one from the Pay page)
+- S-REH-04 A 0.5 AVAX loan request is voted yes from two other wallets on the Votes page; exactly 0.5 AVAX reaches the borrower and the loan panel shows it
+- S-REH-05 A member asks to leave and sees the notice period
+- S-REH-06 A USDT circle on the deploy's faucet token: **Get test USDT** adds 1,000 test USDT and the member pays exactly 50.00 USDT (approve, then pay)
+- S-REH-07 The indexer, started at `FROM_BLOCK` with `CONFIRMATIONS = 1`, catches up to the tip; it knows the circle; the activity feed lists 3 joins, 3 on-time payments and the loan with testnet Snowtrace links
+- S-REH-08 `/v1/health` says push is on and the circle page offers "Turn on reminders" (the VAPID key reached the build)
+- S-REH-20 The deployment JSON check needs a non-zero factory, a numeric `fromBlock` above 0, the faucet USDT on Fuji and C-Chain USDt or none on mainnet
+- S-REH-21 The temp `wrangler.toml` keeps the filled values, points `main` and `migrations_dir` at the real Worker and sets only the top section's VAPID public key
+- S-REH-22 Playwright's JSON report becomes one checklist line per smoke test, with the error and locator when it failed
 
 ## Gates in CI
 

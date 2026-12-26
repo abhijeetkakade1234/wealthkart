@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { cloneElement, createContext, useContext, useMemo, useState } from "react";
 import { parseEventLogs } from "viem";
 
 import { PageHeader } from "@/components/app/page-header";
@@ -24,11 +24,13 @@ import { type AssetSymbol, fmt } from "@/lib/asset";
 import { useFactory, useFactoryUsdt } from "@/lib/circle";
 import {
   DEFAULTS,
+  FIELD_ORDER,
   type FormState,
   MAX_MAX_MEMBERS,
   MAX_QUORUM_PCT,
   MIN_MAX_MEMBERS,
   MIN_QUORUM_PCT,
+  REQUIRED_FIELDS,
   validate,
 } from "@/lib/circle-form";
 import {
@@ -67,15 +69,46 @@ function NewCircle() {
   const [templateId, setTemplateId] = useState<TemplateId>(DEFAULT_TEMPLATE);
   const template = templateById(templateId) ?? TEMPLATES[0]!;
   const [form, setForm] = useState<FormState>(() => applyTemplate(DEFAULTS, template));
+  // `touched`: the creator pressed Create, so every problem shows. `seen`: fields they have
+  // left, which show their own problem straight away.
   const [touched, setTouched] = useState(false);
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
   // Messages come from the active language, so a switch re-validates.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const v = useMemo(() => validate(form, address), [form, address, locale]);
   const set =
     (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
-  const err = (k: keyof FormState) => (touched ? v.errors[k] : undefined);
+  const err = (k: keyof FormState) => (touched || seen.has(k) ? v.errors[k] : undefined);
   const unit = form.asset;
+  const problems = FIELD_ORDER.filter((k) => v.errors[k]);
+
+  /** One label per field, used by the field itself and by the list of fields to fix. */
+  const labels: Record<(typeof FIELD_ORDER)[number], string> = {
+    name: t("create.field.name"),
+    installment: t("create.field.amount", { unit }),
+    dueDay: t("create.field.dueDay"),
+    fee1: t("create.field.fee1", { unit }),
+    fee2: t("create.field.fee2", { unit }),
+    secondFeeDay: t("create.field.secondFeeDay"),
+    holidays: t("create.field.holidays"),
+    dormantAfter: t("create.field.dormantAfter"),
+    minPaidToVote: t("create.field.minPaidToVote"),
+    interestPct: t("create.field.interestPct"),
+    kMultiplier: t("create.field.kMultiplier"),
+    quorumPct: t("create.field.quorumPct"),
+    passPct: t("create.field.passPct"),
+    exitNoticeDays: t("create.field.exitNoticeDays"),
+    maxMembers: t("create.field.maxMembers"),
+    founders: t("create.field.founders"),
+  };
+
+  /** A field the creator leaves shows its problem from then on (inputs use the field key as id). */
+  function markSeen(e: React.FocusEvent<HTMLElement>) {
+    const id = (e.target as HTMLElement).id;
+    if (!(FIELD_ORDER as readonly string[]).includes(id)) return;
+    setSeen((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+  }
 
   const changed = changedFromTemplate(form, template);
 
@@ -93,7 +126,12 @@ function NewCircle() {
 
   async function create() {
     setTouched(true);
-    if (!v.ok || !v.cfg || !factory) return;
+    if (!v.ok) {
+      // Never fail silently: take the creator to the first field that needs them.
+      if (problems[0]) goToField(problems[0]);
+      return;
+    }
+    if (!v.cfg || !factory) return;
     if (form.asset === "USDT" && !usdt) return;
     const cfg = v.cfg;
     const receipt = await tx.run(() =>
@@ -127,19 +165,16 @@ function NewCircle() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title={t("create.title")} subtitle={t("create.subtitle")} />
+      <p className="-mt-2 mb-10 text-[13px] text-muted-foreground">{t("create.requiredNote")}</p>
 
-      <div className="grid gap-12">
+      <div className="grid gap-12" onBlur={markSeen}>
         <Section title={t("create.section.template")}>
           <TemplatePicker value={template} onChange={pickTemplate} />
           <TemplateSummary template={template} asset={form.asset} changed={changed} />
         </Section>
 
         <Section title={t("create.section.basics")}>
-          <Field
-            label={t("create.field.name")}
-            hint={t("create.field.nameHint")}
-            error={err("name")}
-          >
+          <Field label={labels.name} hint={t("create.field.nameHint")} error={err("name")}>
             <input
               id="name"
               className={inputCls}
@@ -161,8 +196,8 @@ function NewCircle() {
         </Section>
 
         <Section title={t("create.section.installment")}>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <Field label={t("create.field.amount", { unit })} error={err("installment")}>
+          <FieldGrid>
+            <Field label={labels.installment} error={err("installment")}>
               <input
                 id="installment"
                 className={inputCls}
@@ -171,11 +206,7 @@ function NewCircle() {
                 onChange={set("installment")}
               />
             </Field>
-            <Field
-              label={t("create.field.dueDay")}
-              hint={t("create.field.dueDayHint")}
-              error={err("dueDay")}
-            >
+            <Field label={labels.dueDay} hint={t("create.field.dueDayHint")} error={err("dueDay")}>
               <input
                 id="dueDay"
                 className={inputCls}
@@ -184,7 +215,7 @@ function NewCircle() {
                 onChange={set("dueDay")}
               />
             </Field>
-            <Field label={t("create.field.fee1", { unit })} error={err("fee1")}>
+            <Field label={labels.fee1} error={err("fee1")}>
               <input
                 id="fee1"
                 className={inputCls}
@@ -193,7 +224,7 @@ function NewCircle() {
                 onChange={set("fee1")}
               />
             </Field>
-            <Field label={t("create.field.fee2", { unit })} error={err("fee2")}>
+            <Field label={labels.fee2} error={err("fee2")}>
               <input
                 id="fee2"
                 className={inputCls}
@@ -202,7 +233,7 @@ function NewCircle() {
                 onChange={set("fee2")}
               />
             </Field>
-            <Field label={t("create.field.secondFeeDay")} error={err("secondFeeDay")}>
+            <Field label={labels.secondFeeDay} error={err("secondFeeDay")}>
               <input
                 id="secondFeeDay"
                 className={inputCls}
@@ -212,7 +243,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.holidays")}
+              label={labels.holidays}
               hint={t("create.field.holidaysHint")}
               error={err("holidays")}
             >
@@ -225,7 +256,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.dormantAfter")}
+              label={labels.dormantAfter}
               hint={t("create.field.dormantAfterHint")}
               error={err("dormantAfter")}
             >
@@ -238,7 +269,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.minPaidToVote")}
+              label={labels.minPaidToVote}
               hint={t("create.field.minPaidToVoteHint")}
               error={err("minPaidToVote")}
             >
@@ -250,13 +281,13 @@ function NewCircle() {
                 onChange={set("minPaidToVote")}
               />
             </Field>
-          </div>
+          </FieldGrid>
         </Section>
 
         <Section title={t("create.section.loans")}>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <FieldGrid>
             <Field
-              label={t("create.field.interestPct")}
+              label={labels.interestPct}
               hint={t("create.field.interestPctHint")}
               error={err("interestPct")}
             >
@@ -269,7 +300,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.kMultiplier")}
+              label={labels.kMultiplier}
               hint={t("create.field.kMultiplierHint")}
               error={err("kMultiplier")}
             >
@@ -282,7 +313,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.quorumPct")}
+              label={labels.quorumPct}
               hint={t("create.field.quorumPctHint", { min: MIN_QUORUM_PCT, max: MAX_QUORUM_PCT })}
               error={err("quorumPct")}
             >
@@ -295,7 +326,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.passPct")}
+              label={labels.passPct}
               hint={t("create.field.passPctHint")}
               error={err("passPct")}
             >
@@ -308,7 +339,7 @@ function NewCircle() {
               />
             </Field>
             <Field
-              label={t("create.field.exitNoticeDays")}
+              label={labels.exitNoticeDays}
               hint={t("create.field.exitNoticeDaysHint")}
               error={err("exitNoticeDays")}
             >
@@ -320,7 +351,7 @@ function NewCircle() {
                 onChange={set("exitNoticeDays")}
               />
             </Field>
-          </div>
+          </FieldGrid>
           <label className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-border px-5 py-4 transition-colors hover:bg-secondary">
             <input
               id="guarantorRequired"
@@ -342,7 +373,7 @@ function NewCircle() {
 
         <Section title={t("create.section.members")}>
           <Field
-            label={t("create.field.maxMembers")}
+            label={labels.maxMembers}
             hint={t("create.field.maxMembersHint", { min: MIN_MAX_MEMBERS, max: MAX_MAX_MEMBERS })}
             error={err("maxMembers")}
           >
@@ -360,7 +391,7 @@ function NewCircle() {
             </p>
           )}
           <Field
-            label={t("create.field.founders")}
+            label={labels.founders}
             hint={t("create.field.foundersHint")}
             error={err("founders")}
           >
@@ -385,14 +416,32 @@ function NewCircle() {
         </InlineAlert>
 
         <div className="grid gap-6">
+          {touched && problems.length > 0 && (
+            <InlineAlert tone="bad" title={tn("create.fixTitle", problems.length)}>
+              <p className="mb-3">{t("create.fixHint")}</p>
+              <ul className="grid gap-2" data-testid="fix-list">
+                {problems.map((k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      className="text-left underline decoration-bad/35 underline-offset-4 transition-colors hover:decoration-bad"
+                      onClick={() => goToField(k)}
+                    >
+                      <span className="font-medium">{labels[k]}</span>
+                      {": "}
+                      {v.errors[k]}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </InlineAlert>
+          )}
           <Button
             size="lg"
             icon={Sparkles}
             workingLabel={t("create.submitting")}
             state={busy ? "working" : undefined}
             onClick={create}
-            disabled={touched && !v.ok}
-            disabledReason={t("create.fixFields")}
           >
             {t("create.submit")}
           </Button>
@@ -597,7 +646,7 @@ function AssetChoice({
 }
 
 const inputCls =
-  "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-[15px] outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15";
+  "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-[15px] outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 aria-invalid:border-bad aria-invalid:focus:border-bad aria-invalid:focus:ring-bad/15";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -608,6 +657,37 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Brings a field into view and puts the cursor in it (smooth unless motion is reduced). */
+function goToField(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  el.focus({ preventScroll: true });
+}
+
+const InFieldGrid = createContext(false);
+
+/**
+ * Two columns of fields that line up row by row: every field spans three rows of one shared
+ * grid (label, input, message) through CSS subgrid, so a hint under one field never stretches
+ * or pushes down the input beside it.
+ */
+function FieldGrid({ children }: { children: React.ReactNode }) {
+  return (
+    <InFieldGrid.Provider value>
+      <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">{children}</div>
+    </InFieldGrid.Provider>
+  );
+}
+
+type FieldControl = React.ReactElement<{
+  id: string;
+  "aria-invalid"?: boolean;
+  "aria-required"?: boolean;
+  "aria-describedby"?: string;
+}>;
+
 function Field({
   label,
   hint,
@@ -617,22 +697,38 @@ function Field({
   label: string;
   hint?: string;
   error?: string;
-  children: React.ReactElement<{ id: string }>;
+  children: FieldControl;
 }) {
+  const inGrid = useContext(InFieldGrid);
   const id = children.props.id;
+  const required = REQUIRED_FIELDS.has(id as keyof FormState);
+  const messageId = `${id}-msg`;
+  const message = error ?? hint;
+  const control = cloneElement(children, {
+    "aria-invalid": error ? true : undefined,
+    "aria-required": required || undefined,
+    "aria-describedby": message ? messageId : undefined,
+  });
+  const text = message ? (
+    <p id={messageId} className={cn("text-[13px]", error ? "text-bad" : "text-muted-foreground")}>
+      {message}
+    </p>
+  ) : null;
   return (
-    <div className="grid gap-2">
-      <label htmlFor={id} className="text-[14px] font-medium">
+    <div
+      className={inGrid ? "row-span-3 grid grid-rows-subgrid" : "grid content-start gap-2"}
+      data-field={id}
+    >
+      <label htmlFor={id} className={cn("text-[14px] font-medium", inGrid && "self-end")}>
         {label}
+        {required && (
+          <span aria-hidden className="ml-0.5 text-bad">
+            *
+          </span>
+        )}
       </label>
-      {children}
-      {error ? (
-        <p className="text-[13px] text-bad" role="alert">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="text-[13px] text-muted-foreground">{hint}</p>
-      )}
+      {control}
+      {inGrid ? <div className="pb-5">{text}</div> : text}
     </div>
   );
 }

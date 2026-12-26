@@ -1,8 +1,7 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
-
 import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/kit";
 
 /**
  * A quiet on/off switch row (Gallery, ADR 0025): label and hint on the left, a small track on
@@ -50,7 +49,7 @@ export function ReminderSwitch({
             checked ? "translate-x-[22px]" : "translate-x-[2px]",
           )}
         >
-          {busy && <LoaderCircle size={12} className="animate-spin text-muted-foreground" />}
+          {busy && <Spinner size={12} strokeWidth={2} className="text-muted-foreground" />}
         </span>
       </button>
     </div>

@@ -1,0 +1,51 @@
+name: Rehearse Fuji deploy
+
+# Manual only (ADR 0061). Runs `pnpm rehearse:fuji`: anvil forks Fuji over the public RPC, the
+# deploy workflow's script deploys with a public anvil key, the indexer settings check runs on
+# the real wrangler.toml and a filled copy, the indexer and a Pages-style build start locally, and
+# a Playwright smoke test walks docs/deploy.md step 7. No secrets, no environment, nothing is
+# deployed anywhere. Not on every push: it depends on the public Fuji RPC, which can rate-limit,
+# and the normal E2E job already covers the app against anvil.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: fork (copy of Fuji) or offline (plain anvil)
+        required: true
+        default: fork
+        type: choice
+        options: [fork, offline]
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: Rehearse the Fuji deploy (${{ inputs.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Rehearse
+        env:
+          MODE: ${{ inputs.mode }}
+          REHEARSAL_ARTIFACTS: ${{ runner.temp }}/rehearsal
+        run: |
+          if [ "$MODE" = "offline" ]; then pnpm rehearse:fuji --no-fork; else pnpm rehearse:fuji; fi
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-logs
+          path: ${{ runner.temp }}/rehearsal
+          if-no-files-found: ignore

@@ -24,15 +24,19 @@ export function Deadline({
   /** Shown instead of the countdown once the moment has passed. */
   pastText?: string;
 }) {
-  const [drift, setDrift] = useState(0);
+  // Seconds since `chainNow` arrived; a new block time starts again from 0.
+  const [tick, setTick] = useState({ from: chainNow, drift: 0 });
   const { t, locale, formatDate } = useT();
   useEffect(() => {
     const started = Date.now();
-    setDrift(0);
-    const t = setInterval(() => setDrift(Math.floor((Date.now() - started) / 1000)), 30_000);
+    const t = setInterval(
+      () => setTick({ from: chainNow, drift: Math.floor((Date.now() - started) / 1000) }),
+      30_000,
+    );
     return () => clearInterval(t);
   }, [chainNow]);
 
+  const drift = tick.from === chainNow ? tick.drift : 0;
   const now = chainNow + drift;
   const local = localDeadline(deadline, locale);
   const left = deadline - now;

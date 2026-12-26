@@ -1,6 +1,6 @@
 # 0036. Indexer: a Cloudflare Worker with D1
 
-- **Status:** Accepted
+- **Status:** Accepted; RPC fallback superseded by [0063](0063-indexer-required-no-rpc-history.md)
 - **Date:** 2026-11-15
 
 ## Context

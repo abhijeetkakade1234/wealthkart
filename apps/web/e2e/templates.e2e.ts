@@ -106,7 +106,7 @@ test.describe("circle templates (ADR 0054)", () => {
     await page.getByLabel("Voters who must take part (%)").fill("10");
     await page.getByLabel("Circle name").fill("Office Bound Check");
     await page.getByRole("button", { name: "Create circle" }).click();
-    await expect(page.getByText("Pick 20 to 100.")).toBeVisible();
+    await expect(page.locator("#quorumPct-msg")).toHaveText("Pick 20 to 100.");
     await expect(page).toHaveURL(/\/app\/new\/$/);
   });
 });

@@ -10,7 +10,8 @@ import { useReadContracts } from "wagmi";
 import { Pagination, usePageParam } from "@/components/app/pagination";
 import { TxFor } from "@/components/app/tx-for";
 import { Avatar, EmptyArt } from "@/components/art";
-import { Button, InlineAlert, StateView } from "@/components/kit";
+import { HistoryView } from "@/components/app/history-view";
+import { Button, StateView } from "@/components/kit";
 import {
   Dialog,
   DialogContent,
@@ -249,155 +250,156 @@ export function LoansList({
         </div>
       </div>
 
-      {q.data?.partial && <InlineAlert tone="info">{t("loans.list.partial")}</InlineAlert>}
-
-      {q.isPending ? (
-        <StateView
-          state="loading"
-          label={t("loans.list.loading")}
-          skeleton={
-            <div className="grid gap-3">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-16 rounded-[12px]" />
-              ))}
-            </div>
-          }
-        />
-      ) : q.isError ? (
-        <StateView state="error" onRetry={() => q.refetch()} />
-      ) : filtered.length === 0 ? (
-        <StateView
-          state="empty"
-          illustration={<EmptyArt variant="loans" />}
-          message={records.length === 0 ? t("loans.list.empty") : t("loans.list.noMatch")}
-        />
-      ) : (
-        <div className="overflow-hidden rounded-[14px] border border-border bg-card">
-          <div className="relative overflow-x-auto">
-            <table
-              aria-label={t("loans.list.tableAria")}
-              className="w-full min-w-[720px] text-[14px]"
-            >
-              <thead>
-                <tr className="border-b border-line-soft text-left text-[12.5px] text-muted-foreground">
-                  <th className="px-6 py-3.5 font-medium">{t("loans.borrower")}</th>
-                  <th className="px-6 py-3.5 text-right font-medium">
-                    {t("loans.list.amount", { symbol: asset.symbol })}
-                  </th>
-                  <th className="px-6 py-3.5 font-medium">{t("loans.list.status")}</th>
-                  <th className="px-6 py-3.5 text-right font-medium">{t("loans.list.rateNow")}</th>
-                  <th className="px-6 py-3.5 font-medium">{t("loans.list.asked")}</th>
-                  <th className="px-6 py-3.5 font-medium">
-                    <span className="sr-only">{t("loans.list.actions")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => {
-                  const st = stateOf(r);
-                  const rate = rateOf(r);
-                  const at = times.get(String(r.block));
-                  const isMe = me?.toLowerCase() === r.borrower.toLowerCase();
-                  const isG = me?.toLowerCase() === r.guarantor.toLowerCase();
-                  const canMark =
-                    !isMe &&
-                    r.status === "active" &&
-                    st?.loan != null &&
-                    isDefaultable(st.loan, st.overdueMonths, rules.defaultAfter, currentPeriod);
-                  const settleOpen = openRequests.some(
-                    (o) =>
-                      o.kind === "settle" && o.borrower.toLowerCase() === r.borrower.toLowerCase(),
-                  );
-                  const canSettle =
-                    r.status === "default" && (dissolved || (!isMe && !isG && !settleOpen));
-                  return (
-                    <tr
-                      key={r.requestId}
-                      className="border-b border-line-soft last:border-0"
-                      data-testid="loan-row"
-                      data-status={r.status}
-                    >
-                      <td className="px-6 py-[18px]">
-                        <span className="inline-flex items-center gap-3 align-middle">
-                          <Avatar address={r.borrower} size={30} />
-                          <span className="grid gap-0.5">
-                            <span className="font-medium">
-                              {name(r.borrower)}
-                              {isMe && (
-                                <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] text-brand">
-                                  {t("loans.list.you")}
+      <HistoryView
+        q={q}
+        loadingLabel={t("loans.list.loading")}
+        skeleton={
+          <div className="grid gap-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-16 rounded-[12px]" />
+            ))}
+          </div>
+        }
+      >
+        {() =>
+          filtered.length === 0 ? (
+            <StateView
+              state="empty"
+              illustration={<EmptyArt variant="loans" />}
+              message={records.length === 0 ? t("loans.list.empty") : t("loans.list.noMatch")}
+            />
+          ) : (
+            <div className="overflow-hidden rounded-[14px] border border-border bg-card">
+              <div className="relative overflow-x-auto">
+                <table
+                  aria-label={t("loans.list.tableAria")}
+                  className="w-full min-w-[720px] text-[14px]"
+                >
+                  <thead>
+                    <tr className="border-b border-line-soft text-left text-[12.5px] text-muted-foreground">
+                      <th className="px-6 py-3.5 font-medium">{t("loans.borrower")}</th>
+                      <th className="px-6 py-3.5 text-right font-medium">
+                        {t("loans.list.amount", { symbol: asset.symbol })}
+                      </th>
+                      <th className="px-6 py-3.5 font-medium">{t("loans.list.status")}</th>
+                      <th className="px-6 py-3.5 text-right font-medium">
+                        {t("loans.list.rateNow")}
+                      </th>
+                      <th className="px-6 py-3.5 font-medium">{t("loans.list.asked")}</th>
+                      <th className="px-6 py-3.5 font-medium">
+                        <span className="sr-only">{t("loans.list.actions")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => {
+                      const st = stateOf(r);
+                      const rate = rateOf(r);
+                      const at = times.get(String(r.block));
+                      const isMe = me?.toLowerCase() === r.borrower.toLowerCase();
+                      const isG = me?.toLowerCase() === r.guarantor.toLowerCase();
+                      const canMark =
+                        !isMe &&
+                        r.status === "active" &&
+                        st?.loan != null &&
+                        isDefaultable(st.loan, st.overdueMonths, rules.defaultAfter, currentPeriod);
+                      const settleOpen = openRequests.some(
+                        (o) =>
+                          o.kind === "settle" &&
+                          o.borrower.toLowerCase() === r.borrower.toLowerCase(),
+                      );
+                      const canSettle =
+                        r.status === "default" && (dissolved || (!isMe && !isG && !settleOpen));
+                      return (
+                        <tr
+                          key={r.requestId}
+                          className="border-b border-line-soft last:border-0"
+                          data-testid="loan-row"
+                          data-status={r.status}
+                        >
+                          <td className="px-6 py-[18px]">
+                            <span className="inline-flex items-center gap-3 align-middle">
+                              <Avatar address={r.borrower} size={30} />
+                              <span className="grid gap-0.5">
+                                <span className="font-medium">
+                                  {name(r.borrower)}
+                                  {isMe && (
+                                    <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] text-brand">
+                                      {t("loans.list.you")}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="text-[12px] text-muted-foreground">
+                                  {r.guarantor !== ZERO
+                                    ? t("loans.list.backedBy", {
+                                        type: r.medical ? t("loans.medical") : t("loans.regular"),
+                                        name: name(r.guarantor),
+                                      })
+                                    : r.medical
+                                      ? t("loans.medical")
+                                      : t("loans.regular")}
+                                </span>
+                              </span>
+                            </span>
+                          </td>
+                          <td className="px-6 py-[18px] text-right tabular">
+                            {avax(r.amount, asset)}
+                            {(r.status === "active" || r.status === "default") &&
+                              r.outstanding !== r.amount && (
+                                <span className="block text-[12px] text-muted-foreground">
+                                  {t("loans.list.left", { amount: avax(r.outstanding, asset) })}
                                 </span>
                               )}
-                            </span>
-                            <span className="text-[12px] text-muted-foreground">
-                              {r.guarantor !== ZERO
-                                ? t("loans.list.backedBy", {
-                                    type: r.medical ? t("loans.medical") : t("loans.regular"),
-                                    name: name(r.guarantor),
-                                  })
-                                : r.medical
-                                  ? t("loans.medical")
-                                  : t("loans.regular")}
-                            </span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-6 py-[18px] text-right tabular">
-                        {avax(r.amount, asset)}
-                        {(r.status === "active" || r.status === "default") &&
-                          r.outstanding !== r.amount && (
-                            <span className="block text-[12px] text-muted-foreground">
-                              {t("loans.list.left", { amount: avax(r.outstanding, asset) })}
-                            </span>
-                          )}
-                      </td>
-                      <td className="px-6 py-[18px]">
-                        <StatusPill status={r.status} />
-                        {st && st.overdueMonths > 0 && (
-                          <span className="mt-1 block text-[12px] text-muted-foreground">
-                            {tn("loans.list.interestLate", st.overdueMonths)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-[18px] text-right font-mono text-[13.5px] tabular">
-                        {rate === null ? "–" : formatBps(rate)}
-                      </td>
-                      <td className="px-6 py-[18px] text-[13px] text-muted-foreground">
-                        {at ? formatWhen(at) : " "}
-                      </td>
-                      <td className="px-6 py-[18px] text-right">
-                        {canMark ? (
-                          <MarkDefaultButton
-                            circle={circle}
-                            borrower={r.borrower as Address}
-                            name={name(r.borrower)}
-                            hasGuarantor={r.guarantor !== ZERO}
-                            onDone={refresh}
-                          />
-                        ) : canSettle ? (
-                          <ProposeSettleButton
-                            circle={circle}
-                            borrower={r.borrower as Address}
-                            name={name(r.borrower)}
-                            onDone={refresh}
-                            now={dissolved}
-                          />
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={current}
-            pageSize={PAGE_SIZE}
-            total={filtered.length}
-            noun={t("loans.list.noun")}
-          />
-        </div>
-      )}
+                          </td>
+                          <td className="px-6 py-[18px]">
+                            <StatusPill status={r.status} />
+                            {st && st.overdueMonths > 0 && (
+                              <span className="mt-1 block text-[12px] text-muted-foreground">
+                                {tn("loans.list.interestLate", st.overdueMonths)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-[18px] text-right font-mono text-[13.5px] tabular">
+                            {rate === null ? "–" : formatBps(rate)}
+                          </td>
+                          <td className="px-6 py-[18px] text-[13px] text-muted-foreground">
+                            {at ? formatWhen(at) : " "}
+                          </td>
+                          <td className="px-6 py-[18px] text-right">
+                            {canMark ? (
+                              <MarkDefaultButton
+                                circle={circle}
+                                borrower={r.borrower as Address}
+                                name={name(r.borrower)}
+                                hasGuarantor={r.guarantor !== ZERO}
+                                onDone={refresh}
+                              />
+                            ) : canSettle ? (
+                              <ProposeSettleButton
+                                circle={circle}
+                                borrower={r.borrower as Address}
+                                name={name(r.borrower)}
+                                onDone={refresh}
+                                now={dissolved}
+                              />
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination
+                page={current}
+                pageSize={PAGE_SIZE}
+                total={filtered.length}
+                noun={t("loans.list.noun")}
+              />
+            </div>
+          )
+        }
+      </HistoryView>
     </div>
   );
 }

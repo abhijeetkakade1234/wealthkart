@@ -41,7 +41,8 @@ export async function vaultWrite(
 /** Reads a no-argument uint view of the vault, e.g. `totalAssets`. */
 export async function vaultUint(
   circle: Address,
-  functionName: "totalAssets" | "totalShares" | "memberCount" | "pausedUntil",
+  functionName:
+    "totalAssets" | "totalShares" | "memberCount" | "pausedUntil" | "votingWindow" | "voterCount",
 ): Promise<bigint> {
   const data = encodeFunctionData({ abi: circleVaultAbi, functionName });
   const out = decodeFunctionResult({
@@ -87,10 +88,11 @@ export async function payAllDue(circle: Address, who: Address) {
 /** Creates a circle from the UI as `page`'s wallet and returns its address. */
 export async function createCircle(
   page: Page,
-  opts: { name: string; founders?: string[]; dormantAfter?: number },
+  opts: { name: string; founders?: string[]; dormantAfter?: number; asset?: "AVAX" | "USDT" },
 ): Promise<Address> {
   await page.goto("/app/new/");
   await page.getByLabel("Circle name").fill(opts.name);
+  if (opts.asset === "USDT") await page.getByRole("radio", { name: "USDT" }).check();
   if (opts.dormantAfter !== undefined) {
     await page.getByLabel("Missed months before a dormant vote").fill(String(opts.dormantAfter));
   }

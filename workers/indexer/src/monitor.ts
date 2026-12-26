@@ -1,3 +1,4 @@
+import { type Budget, isBudgetExhausted } from "./budget";
 import type { Db } from "./store";
 
 /**
@@ -7,6 +8,10 @@ import type { Db } from "./store";
  * balance for USDT circles (ADR 0046). Refused payouts waiting in `withdrawable` only add to the
  * balance, so `balance < cash` always means money is missing. Problems are stored as alerts,
  * served by the API, and optionally posted to a webhook.
+ *
+ * Reads are batched with Multicall3 (ADR 0058): `READ_CHUNK` circles per read, at most
+ * `READ_COST` subrequests each, so 200 circles cost 4. A circle whose own calls fail is reported
+ * (`unreadable`); a read that fails as a whole (RPC down) is skipped and tried next run.
  */
 
 export interface Solvency {
@@ -16,7 +21,11 @@ export interface Solvency {
 }
 
 export interface MonitorReader {
-  solvency(circle: string): Promise<Solvency>;
+  /**
+   * Reads up to `READ_CHUNK` circles in at most `READ_COST` subrequests. One entry per circle,
+   * in order: its numbers, or why its calls failed. Throws when the read failed as a whole.
+   */
+  solvencyMany(circles: string[]): Promise<Array<Solvency | { error: string }>>;
 }
 
 export interface Alert {
@@ -29,15 +38,29 @@ export interface Alert {
 }
 
 const CURSOR = "monitor_cursor";
-export const MONITOR_BATCH = 25;
+/** Circles looked at per run. */
+export const MONITOR_BATCH = 200;
+/** Circles per Multicall3 read. */
+export const READ_CHUNK = 100;
+/** Subrequests one read may cost: the AVAX round plus the USDT token round. */
+export const READ_COST = 2;
+
+export interface CheckOptions {
+  batch?: number;
+  /** The run's subrequest budget (ADR 0058); none = unlimited (tests, scripts). */
+  budget?: Budget;
+  /** Subrequests to leave for the steps after monitoring. */
+  keep?: number;
+}
 
 /** Checks the next batch of circles; returns new or still-open alerts found in this run. */
 export async function checkCircles(
   db: Db,
   reader: MonitorReader,
   nowMs: number,
-  batch = MONITOR_BATCH,
+  opts: CheckOptions = {},
 ): Promise<Alert[]> {
+  const batch = opts.batch ?? MONITOR_BATCH;
   const { results: circles } = await db
     .prepare("SELECT address FROM circles ORDER BY address")
     .all<{ address: string }>();
@@ -52,43 +75,68 @@ export async function checkCircles(
   );
 
   const found: Alert[] = [];
-  for (const address of picked) {
-    let problem: { kind: string; detail: string } | null = null;
+  let done = 0;
+  for (let i = 0; i < picked.length; i += READ_CHUNK) {
+    // Out of budget: the cursor stops here and the next run carries on from this circle.
+    if (opts.budget && !opts.budget.has(READ_COST, opts.keep ?? 0)) break;
+    const chunk = picked.slice(i, i + READ_CHUNK);
+    let read: Array<Solvency | { error: string }>;
     try {
-      const s = await reader.solvency(address);
-      const cash = s.totalAssets - s.loansOutstanding;
-      if (s.balance < cash) {
-        problem = {
-          kind: "insolvent",
-          detail: `balance ${s.balance} is below cash ${cash} (assets ${s.totalAssets}, lent ${s.loansOutstanding})`,
-        };
-      }
-    } catch {
-      // An RPC hiccup isn't a contract problem; try again next run.
+      read = await reader.solvencyMany(chunk);
+    } catch (e) {
+      if (isBudgetExhausted(e)) break;
+      // An RPC hiccup isn't a contract problem; these circles come round again next time.
+      done += chunk.length;
       continue;
     }
-    if (problem) {
-      await db
-        .prepare(
-          `INSERT INTO alerts (address, kind, detail, first_seen, last_seen, resolved)
-           VALUES (?, ?, ?, ?, ?, 0)
-           ON CONFLICT(address, kind) DO UPDATE SET detail = excluded.detail,
-             last_seen = excluded.last_seen, resolved = 0`,
-        )
-        .bind(address, problem.kind, problem.detail, nowMs, nowMs)
-        .run();
-      found.push({
-        address,
-        ...problem,
-        firstSeen: nowMs,
-        lastSeen: nowMs,
-        resolved: false,
-      });
-    } else {
-      await db
-        .prepare("UPDATE alerts SET resolved = 1, last_seen = ? WHERE address = ? AND resolved = 0")
-        .bind(nowMs, address)
-        .run();
+    done += chunk.length;
+    for (let j = 0; j < chunk.length; j += 1) {
+      const address = chunk[j]!;
+      const s = read[j];
+      let problem: { kind: string; detail: string } | null = null;
+      if (!s || "error" in s) {
+        problem = { kind: "unreadable", detail: s ? s.error : "no result" };
+      } else {
+        const cash = s.totalAssets - s.loansOutstanding;
+        if (s.balance < cash) {
+          problem = {
+            kind: "insolvent",
+            detail: `balance ${s.balance} is below cash ${cash} (assets ${s.totalAssets}, lent ${s.loansOutstanding})`,
+          };
+        }
+      }
+      if (problem) {
+        await db
+          .prepare(
+            `INSERT INTO alerts (address, kind, detail, first_seen, last_seen, resolved)
+             VALUES (?, ?, ?, ?, ?, 0)
+             ON CONFLICT(address, kind) DO UPDATE SET detail = excluded.detail,
+               last_seen = excluded.last_seen, resolved = 0`,
+          )
+          .bind(address, problem.kind, problem.detail, nowMs, nowMs)
+          .run();
+        // Any other open alert for this circle no longer holds (e.g. readable again).
+        await db
+          .prepare(
+            "UPDATE alerts SET resolved = 1, last_seen = ? WHERE address = ? AND kind != ? AND resolved = 0",
+          )
+          .bind(nowMs, address, problem.kind)
+          .run();
+        found.push({
+          address,
+          ...problem,
+          firstSeen: nowMs,
+          lastSeen: nowMs,
+          resolved: false,
+        });
+      } else {
+        await db
+          .prepare(
+            "UPDATE alerts SET resolved = 1, last_seen = ? WHERE address = ? AND resolved = 0",
+          )
+          .bind(nowMs, address)
+          .run();
+      }
     }
   }
 
@@ -96,7 +144,7 @@ export async function checkCircles(
     .prepare(
       "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
-    .bind(CURSOR, String((start + picked.length) % circles.length))
+    .bind(CURSOR, String((start + done) % circles.length))
     .run();
   return found;
 }

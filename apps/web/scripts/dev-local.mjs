@@ -2,11 +2,13 @@
 //
 // Starts anvil (chain id 43113, so the app treats it as Fuji), deploys the factory, its
 // libraries and the faucet test USDT exactly like the E2E setup (e2e/support/local-chain.cjs),
-// gives the anvil test wallets test USDT, writes apps/web/.env.local and runs `next dev`.
+// gives the anvil test wallets test USDT, starts the indexer Worker locally (wrangler dev, like
+// E2E) with a fresh VAPID pair, writes apps/web/.env.local and runs `next dev`. Every build
+// setting is filled in (ADR 0063): the indexer URL, the VAPID public key and a dummy WalletConnect
+// id (DEV_WC_PROJECT_ID to use a real one, so phone sign-in works on your network).
 // Ctrl+C stops everything and removes the generated .env.local (restoring yours if you had one).
 //
 // Options:
-//   --indexer           also run the indexer Worker locally (wrangler dev), like E2E
 //   --fund <address>    give this wallet 1,000 AVAX and 1,000 test USDT (repeatable;
 //                       DEV_FUND=addr1,addr2 works too)
 //   --no-fund           skip the test USDT for the anvil test wallets
@@ -30,6 +32,7 @@ import {
   waitForRpc,
 } from "../e2e/support/local-chain.cjs";
 import { portOr } from "../e2e/support/ports.mjs";
+import { generateVapidKeys } from "../../../workers/indexer/scripts/vapid-keys.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(WEB, ".env.local");
@@ -37,6 +40,11 @@ const ENV_BACKUP = join(WEB, ".env.local.before-dev-local");
 const MARKER = "# Written by pnpm dev:local";
 /** Anvil's public test mnemonic: every key it makes is public, so its wallets hold fake money. */
 const TEST_MNEMONIC = "test test test test test test test test test test test junk";
+/**
+ * Stand-in WalletConnect project id: "Use Core on your phone" shows, but WalletConnect's relay
+ * refuses it, so a real pairing needs DEV_WC_PROJECT_ID (a free Reown Cloud id).
+ */
+const DUMMY_WC_PROJECT_ID = "dev0local0000000000000000000wc00";
 const isWindows = process.platform === "win32";
 
 const children = [];
@@ -44,8 +52,10 @@ let stopping = false;
 
 // ---- options ----
 const argv = process.argv.slice(2);
-const withIndexer = argv.includes("--indexer");
 const fundTestWallets = !argv.includes("--no-fund");
+if (argv.includes("--indexer")) {
+  console.log("[dev:local] --indexer isn't needed any more: the indexer always runs (ADR 0063).");
+}
 const extraWallets = [
   ...(process.env.DEV_FUND ?? "").split(",").map((s) => s.trim()),
   ...argv.flatMap((a, i) => (a === "--fund" ? [argv[i + 1] ?? ""] : [])),
@@ -186,7 +196,7 @@ async function main() {
   };
   const anvilPort = await pick("chain", "DEV_ANVIL_PORT", 8545);
   const webPort = await pick("app", "DEV_WEB_PORT", 3000);
-  const indexerPort = withIndexer ? await pick("indexer", "DEV_INDEXER_PORT", 8788) : 0;
+  const indexerPort = await pick("indexer", "DEV_INDEXER_PORT", 8788);
   const rpcUrl = `http://127.0.0.1:${anvilPort}`;
 
   // 3. Chain.
@@ -212,23 +222,25 @@ async function main() {
   }
   if (extraWallets.length) await fundLocalWallets(rpcUrl, usdt, extraWallets);
 
-  // 4. Indexer (optional).
-  let indexerUrl = "";
-  if (withIndexer) {
-    indexerUrl = `http://127.0.0.1:${indexerPort}`;
-    log(`Starting the indexer on ${indexerUrl}`);
-    start("indexer", process.execPath, [join(WEB, "e2e", "indexer.mjs")], {
-      shell: false,
-      env: {
-        ...process.env,
-        INDEXER_PORT: String(indexerPort),
-        INDEXER_RPC_URL: rpcUrl,
-        INDEXER_PERSIST: ".wrangler-local",
-      },
-    });
-    if (!(await waitForUrl(`${indexerUrl}/v1/health`, 180_000))) {
-      fail("The indexer didn't start within 3 minutes.");
-    }
+  // 4. Indexer, always: circle history comes only from it (ADR 0063). It sends reminders too,
+  // so it gets this run's VAPID pair and the local site as the only domain allowed to sign.
+  const vapid = await generateVapidKeys();
+  const indexerUrl = `http://127.0.0.1:${indexerPort}`;
+  log(`Starting the indexer on ${indexerUrl}`);
+  start("indexer", process.execPath, [join(WEB, "e2e", "indexer.mjs")], {
+    shell: false,
+    env: {
+      ...process.env,
+      INDEXER_PORT: String(indexerPort),
+      INDEXER_RPC_URL: rpcUrl,
+      INDEXER_PERSIST: ".wrangler-local",
+      WEB_PORT: String(webPort),
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+    },
+  });
+  if (!(await waitForUrl(`${indexerUrl}/v1/health`, 180_000))) {
+    fail("The indexer didn't start within 3 minutes.");
   }
 
   // 5. .env.local (yours is kept aside and put back on exit).
@@ -244,6 +256,8 @@ async function main() {
       `NEXT_PUBLIC_RPC_URL=${rpcUrl}`,
       `NEXT_PUBLIC_FACTORY_OVERRIDE=${factory}`,
       `NEXT_PUBLIC_INDEXER_URL=${indexerUrl}`,
+      `NEXT_PUBLIC_VAPID_PUBLIC_KEY=${vapid.publicKey}`,
+      `NEXT_PUBLIC_WC_PROJECT_ID=${process.env.DEV_WC_PROJECT_ID?.trim() || DUMMY_WC_PROJECT_ID}`,
       "",
     ].join("\n"),
   );
@@ -259,9 +273,7 @@ async function main() {
       `  Chain     ${rpcUrl}  (chain id ${CHAIN_ID}, looks like Fuji to the app)`,
       `  Factory   ${factory}`,
       `  Test USDT ${usdt}`,
-      withIndexer
-        ? `  Indexer   ${indexerUrl}`
-        : "  Indexer   off (add --indexer); the app reads the chain directly",
+      `  Indexer   ${indexerUrl}  (history and reminders)`,
       "",
       `Test wallets (anvil's public keys, mnemonic "${TEST_MNEMONIC}"):`,
       ...testWallets.map(

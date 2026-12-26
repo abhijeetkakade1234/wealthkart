@@ -25,8 +25,9 @@ library Membership {
         /// @dev Has voting rights: founders from the start; members admitted by vote once they
         ///      have paid `minPaidToVote` installments (ADR 0033, RT-03). Kept while dormant.
         bool voter;
-        /// @dev Frozen by a loan default (own loan or as guarantor, ADR 0009): can't exit, and the
-        ///      shares may repay the loan after a vote. Set and cleared by LoanBook only.
+        /// @dev Frozen by a loan default (own loan or as guarantor, ADR 0009): can't exit or vote,
+        ///      isn't counted in `voterCount` (ADR 0064), and the shares may repay the loan after
+        ///      a vote. Set and cleared by LoanBook only, through `setFrozen`.
         bool frozen;
         /// @dev Open loan, pending loan request or active guarantee (ADR 0037). Written by LoanBook
         ///      only; Exits refuses to exit a member while it is above 0.
@@ -107,8 +108,10 @@ library Membership {
         /// @dev Members right now, dormant included (the `maxMembers` cap, 3..50, counts them).
         uint256 memberCount;
         uint256 dormantCount;
-        /// @dev Members who can vote right now: voter, active, not dormant. Every quorum
-        ///      denominator starts here (ADR 0033), kept O(1) without looping (ADR 0015).
+        /// @dev The quorum base: active members with voting rights who aren't dormant, leaving
+        ///      or frozen (ADR 0033, 0043, 0064). Every quorum denominator starts here, kept O(1)
+        ///      without looping (ADR 0015). Members more than one period behind still count
+        ///      (time alone moves them) until voted dormant, and a dormant vote can't stall.
         uint256 voterCount;
         /// @dev Open requests naming a member as inviter (join) or proposer (dormant).
         mapping(address member => uint256) openBy;
@@ -325,7 +328,7 @@ library Membership {
 
         // Everyone who could vote now, minus the member it is about (they can't vote on it).
         // The proposer is a voter and isn't the member, so this is at least 1.
-        uint256 voters = s.voterCount - (m.voter && !m.exiting ? 1 : 0);
+        uint256 voters = s.voterCount - (_counted(m) ? 1 : 0);
         id = _open(s, p, Kind.Dormant, member, msg.sender, SafeCast.toUint32(voters), "");
         s.openDormantOf[member] = id;
         Request storage r = s.requests[id - 1];
@@ -465,8 +468,9 @@ library Membership {
         if (!m.voter && m.paid >= minPaidToVote) {
             m.voter = true;
             m.seq = ++s.seqCounter;
-            // A member who is leaving gets the right now but is counted when the exit is cancelled.
-            if (!m.exiting) s.voterCount += 1;
+            // A member who is leaving or frozen gets the right now but is counted only once the
+            // exit is cancelled or the freeze lifts.
+            if (_counted(m)) s.voterCount += 1;
             emit VotingRightsGranted(who);
         }
     }
@@ -495,14 +499,22 @@ library Membership {
     /// @dev Exits only, for an active member. Dormant members aren't counted either way.
     function setExiting(Store storage s, address who, bool on) internal {
         Member storage m = s.members[who];
+        bool was = _counted(m);
         m.exiting = on;
-        if (!m.voter || m.dormant) return;
-        if (on) {
-            s.voterCount -= 1;
-        } else {
-            s.voterCount += 1;
-            m.seq = ++s.seqCounter;
-        }
+        _recount(s, m, was);
+    }
+
+    /// @notice Freezes `who` (a loan default, own or as guarantor) or lifts the freeze (ADR 0064).
+    ///         A frozen member can't vote, so they leave `voterCount`; when the freeze lifts they
+    ///         are counted again with a fresh stamp, so they vote only on requests opened from
+    ///         then on and `yes + no <= eligible` still holds on the ones already open.
+    /// @dev LoanBook only. No-op for a non-member or when nothing changes.
+    function setFrozen(Store storage s, address who, bool on) internal {
+        Member storage m = s.members[who];
+        if (!m.active || m.frozen == on) return;
+        bool was = _counted(m);
+        m.frozen = on;
+        _recount(s, m, was);
     }
 
     /// @notice A dormant member comes back (ADR 0032). Dues restart at `next`: for `wake()` the
@@ -542,10 +554,10 @@ library Membership {
         emit RequestClosed(id, r.kind, Status.Cancelled);
     }
 
-    /// @notice True if `who` counts in `voterCount`: active, a voter, not dormant, not leaving.
+    /// @notice True if `who` counts in `voterCount`: active, a voter, not dormant, not leaving,
+    ///         not frozen.
     function inVoterCount(Store storage s, address who) internal view returns (bool) {
-        Member storage m = s.members[who];
-        return m.active && m.voter && !m.dormant && !m.exiting;
+        return _counted(s.members[who]);
     }
 
     /// @notice Removes `who` (an exit or dissolution, Phase 2). Counts stay exact; the member
@@ -554,7 +566,7 @@ library Membership {
         Member storage m = s.members[who];
         if (!m.active) revert NotAMember(who);
         if (m.dormant) s.dormantCount -= 1;
-        else if (m.voter && !m.exiting) s.voterCount -= 1;
+        else if (_counted(m)) s.voterCount -= 1;
         s.memberCount -= 1;
         string memory current = s.names[who];
         if (bytes(current).length != 0) {
@@ -612,7 +624,7 @@ library Membership {
         m.nextPeriod = next;
         m.seq = ++s.seqCounter;
         s.dormantCount -= 1;
-        if (m.voter && !m.exiting) s.voterCount += 1;
+        if (_counted(m)) s.voterCount += 1;
         emit MemberWoke(who, next);
     }
 
@@ -658,13 +670,33 @@ library Membership {
         return m.active && !m.dormant;
     }
 
-    /// @dev Active, not dormant, not leaving, not frozen by a loan default, and at most one
-    ///      period behind (RT-03, RT-07, EXIT-06, LOAN-08). A member still inside their first
-    ///      unpaid month is not behind.
+    /// @dev Counted in `voterCount` and at most one period behind (RT-03, RT-07, EXIT-06,
+    ///      LOAN-08). A member still inside their first unpaid month is not behind.
     function _isCurrentVoter(Member storage m) private view returns (bool) {
-        return _isVoter(m) && m.voter && !m.exiting && !m.frozen
+        return _counted(m)
             && uint256(m.nextPeriod) + MAX_PERIODS_BEHIND_TO_VOTE
                 >= PeriodMath.periodOf(block.timestamp);
+    }
+
+    /// @dev In the quorum base (`voterCount`): active, voting rights, not dormant, not leaving,
+    ///      not frozen (ADR 0064). Every way into the base renews `seq` (join, voting rights,
+    ///      wake, exit cancelled, freeze lifted), so a member with `seq <= seqSnapshot` who is
+    ///      counted now was counted, without a break, when the request opened.
+    function _counted(Member storage m) private view returns (bool) {
+        return m.active && m.voter && !m.dormant && !m.exiting && !m.frozen;
+    }
+
+    /// @dev Adjusts `voterCount` after a flag change on `m`, given whether `m` was counted
+    ///      before it; a member coming (back) into the base gets a fresh stamp.
+    function _recount(Store storage s, Member storage m, bool was) private {
+        bool counted = _counted(m);
+        if (was == counted) return;
+        if (was) {
+            s.voterCount -= 1;
+        } else {
+            s.voterCount += 1;
+            m.seq = ++s.seqCounter;
+        }
     }
 
     /// @dev In the circle before the request, not the member a dormant vote or claim is about,
@@ -758,8 +790,8 @@ library Membership {
     {
         // yes + no <= e: only voters with seq <= seqSnapshot that aren't dormant (and, for a
         // dormant vote, aren't its subject) vote, and at most `eligible` such members existed at
-        // request time; gaining voting rights and waking both renew seq. So `e - no` can't
-        // underflow.
+        // request time; every way into the base (voting rights, waking, a cancelled exit, a
+        // lifted freeze) renews seq. So `e - no` can't underflow.
         uint256 e = r.eligible;
         uint256 yes = r.yes;
         uint256 no = r.no;
@@ -770,7 +802,10 @@ library Membership {
         // Fails even if every remaining voter votes yes.
         if (!_passes(r.kind, e - no, e)) return Status.Rejected;
         if (!ended) return Status.Open;
-        if (!quorum) return Status.Expired;
+        // A dormant vote has no quorum once its window ends (ADR 0064): members who stopped
+        // paying still sit in the base until voted dormant, so with quorum they could block
+        // each other's dormant votes for good. The votes cast decide; the proposer's yes is one.
+        if (!quorum && r.kind != Kind.Dormant) return Status.Expired;
         return _passes(r.kind, yes, cast) ? Status.Approved : Status.Rejected;
     }
 
@@ -811,9 +846,9 @@ library Membership {
         if (outcome != Status.Approved || kind == Kind.Claim) return claim;
         if (kind == Kind.Dormant) {
             Member storage target = s.members[account];
+            if (_counted(target)) s.voterCount -= 1;
             target.dormant = true;
             s.dormantCount += 1;
-            if (target.voter && !target.exiting) s.voterCount -= 1;
             emit MemberDormant(account, PeriodMath.periodOf(block.timestamp));
             return 0;
         }

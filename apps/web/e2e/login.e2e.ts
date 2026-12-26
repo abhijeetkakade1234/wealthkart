@@ -54,4 +54,53 @@ test.describe("sign in", () => {
     await page.getByRole("button", { name: "Back" }).click();
     await page.waitForURL(/\/$/);
   });
+
+  test("S-E2E-13b nothing on the sign-in page runs under the footer links", async ({ page }) => {
+    // Heights just above the 720 px cut where the notes hide, where they used to spill
+    // onto the footer, plus common laptop and phone sizes.
+    for (const size of [
+      { width: 1280, height: 730 },
+      { width: 1366, height: 768 },
+      { width: 1440, height: 800 },
+      { width: 1536, height: 864 },
+      { width: 800, height: 740 },
+      { width: 390, height: 844 },
+      { width: 375, height: 667 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto("/login/");
+      await expect(page.getByRole("heading", { name: "Sign in with Core" })).toBeVisible();
+      const clash = await page.evaluate(() => {
+        const footer = document.querySelector("main footer");
+        if (!footer) return "no footer";
+        const top = footer.getBoundingClientRect().top;
+        const items = Array.from(
+          document.querySelectorAll<HTMLElement>("main > div:not(:first-child) *"),
+        ).filter((el) => {
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          const ownText = Array.from(el.childNodes).some(
+            (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+          );
+          return r.height > 0 && s.visibility !== "hidden" && (el.children.length === 0 || ownText);
+        });
+        // Text may run past the fold only inside a box that clips it, never onto the footer.
+        const scroller = footer.previousElementSibling as HTMLElement | null;
+        const clips = scroller ? getComputedStyle(scroller).overflowY !== "visible" : false;
+        const clipBottom = clips && scroller ? scroller.getBoundingClientRect().bottom : Infinity;
+        const bad = items.find((el) => {
+          const r = el.getBoundingClientRect();
+          const shownBottom = Math.min(r.bottom, clipBottom);
+          return shownBottom > top + 1 && r.top < shownBottom;
+        });
+        return bad ? `${bad.tagName} "${bad.textContent?.slice(0, 40)}"` : null;
+      });
+      expect(clash, `${size.width}x${size.height}`).toBeNull();
+      const { scroll, view } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollHeight,
+        view: window.innerHeight,
+      }));
+      expect(scroll, `${size.width}x${size.height}`).toBeLessThanOrEqual(view);
+    }
+  });
 });

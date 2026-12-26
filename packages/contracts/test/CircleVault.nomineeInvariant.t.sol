@@ -210,7 +210,7 @@ contract CircleVaultNomineeInvariantTest is CircleVaultBase {
             Membership.Member memory m = vault.memberOf(six[i]);
             if (m.exiting) ++flagged;
             if (m.active && m.dormant) ++dormant;
-            if (m.active && m.voter && !m.dormant && !m.exiting) ++voters;
+            if (m.active && m.voter && !m.dormant && !m.exiting && !m.frozen) ++voters;
         }
         assertEq(flagged, n);
         assertEq(vault.voterCount(), voters);

@@ -116,6 +116,31 @@ export function circleNameProblem(name: string): string | null {
   return null;
 }
 
+/** Fields in the order the create form shows them, so the first problem is the one on top. */
+export const FIELD_ORDER = [
+  "name",
+  "installment",
+  "dueDay",
+  "fee1",
+  "fee2",
+  "secondFeeDay",
+  "holidays",
+  "dormantAfter",
+  "minPaidToVote",
+  "interestPct",
+  "kMultiplier",
+  "quorumPct",
+  "passPct",
+  "exitNoticeDays",
+  "maxMembers",
+  "founders",
+] as const satisfies ReadonlyArray<keyof FormState>;
+
+/** Every field the creator must fill in (friends to invite are optional). */
+export const REQUIRED_FIELDS: ReadonlySet<keyof FormState> = new Set(
+  FIELD_ORDER.filter((k) => k !== "founders"),
+);
+
 /** Client-side checks that mirror the contract (ADR 0022), in plain words. */
 export function validate(f: FormState, self: Address | undefined) {
   const errors: Partial<Record<keyof FormState, string>> = {};
@@ -178,6 +203,12 @@ export function validate(f: FormState, self: Address | undefined) {
     errors.founders = t("create.error.tooManyFounders", { max: MAX_FOUNDERS });
   else if (!capProblem && set.size > maxMembers)
     errors.founders = t("create.error.overCap", { count: set.size, max: maxMembers });
+
+  // An empty box is "fill this in", never a silent 0 (Number("") is 0). The name keeps its own
+  // message, which already says what to write.
+  for (const k of REQUIRED_FIELDS) {
+    if (k !== "name" && f[k].trim() === "") errors[k] = t("create.error.required");
+  }
 
   return {
     errors,

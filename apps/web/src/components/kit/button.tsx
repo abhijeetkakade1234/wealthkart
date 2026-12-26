@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 
 import { AnimatedIcon, DrawCheck, type IconAnimation } from "./animated-icon";
+import { Spinner } from "./spinner";
 
 /**
  * The app button (docs/ui.md §8, ADR 0026).
@@ -158,7 +159,8 @@ export const Button = React.forwardRef<HTMLButtonElement, KitButtonProps>(functi
   };
 
   const isDisabled = disabled || state === "working";
-  const iconSize = size === "sm" ? 15 : 16;
+  // Even sizes keep the spinner centre on a whole pixel (see spinner.tsx).
+  const iconSize = size === "sm" ? 14 : 16;
   const showIconSlot = Boolean(icon) || state !== "idle";
 
   const labels: Array<[ButtonState, React.ReactNode]> = [
@@ -199,12 +201,7 @@ export const Button = React.forwardRef<HTMLButtonElement, KitButtonProps>(functi
           aria-hidden
         >
           {state === "working" ? (
-            <LoaderCircle
-              size={iconSize}
-              strokeWidth={1.75}
-              className="animate-spin"
-              data-testid="button-spinner"
-            />
+            <Spinner size={iconSize} data-testid="button-spinner" />
           ) : state === "done" ? (
             <DrawCheck size={iconSize} />
           ) : state === "failed" ? (

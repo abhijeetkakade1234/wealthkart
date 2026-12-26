@@ -124,12 +124,25 @@ describe("join vote outcome (mirrors CircleVault._outcome)", () => {
     it("S-RT-18 after the window: ties fail, majorities pass", () => {
       expect(voteOutcome(d(10, 3, 3), true)).toBe("rejected");
       expect(voteOutcome(d(10, 4, 2), true)).toBe("approved");
-      expect(voteOutcome(d(10, 2, 0), true)).toBe("expired");
+    });
+
+    it("S-FS-08 a dormant vote never expires: without quorum the votes cast decide", () => {
+      // 2 of 3 can vote (the third stopped paying too), quorum 75%: never reached.
+      const lost = { ...d(3, 2, 0), quorumPct: 75 };
+      expect(voteOutcome(lost, false)).toBe("open");
+      expect(voteOutcome(lost, true)).toBe("approved");
+      expect(voteOutcome(d(10, 2, 0), true)).toBe("approved");
+      // S-FS-08b: 1 yes, 1 no is not more than half of the votes cast.
+      expect(voteOutcome({ ...d(4, 1, 1), quorumPct: 75 }, true)).toBe("rejected");
+      expect(voteOutcome(d(10, 0, 0), true)).toBe("rejected");
+      // Joins and claims still expire without quorum.
+      expect(voteOutcome({ ...lost, kind: "join" }, true)).toBe("expired");
+      expect(voteOutcome({ ...lost, kind: "claim" }, true)).toBe("expired");
     });
 
     it("S-RT-18 reads plainly", () => {
       expect(tallyLine(d(11, 1, 0))).toBe(
-        "1 of 6 votes needed · 1 yes, 0 no · needs more than 50% yes",
+        "1 of 6 votes needed · 1 yes, 0 no · needs more than 50% yes; if time runs out first, the votes cast decide",
       );
       expect(settledLine("approved", "dormant")).toMatch(/payments pause/);
       expect(requestKind(1)).toBe("dormant");

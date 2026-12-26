@@ -1,3 +1,4 @@
+import type { Budget } from "../budget";
 import type { Db } from "../store";
 import type { ReminderReader } from "./reader";
 import { type CircleFacts, compose, freshOnly, remindersFor } from "./schedule";
@@ -28,7 +29,15 @@ export interface StepOptions {
   pushBudget: number;
   /** Seconds between two looks at the same pair. */
   every: number;
+  /**
+   * The cron run's subrequest budget (ADR 0058). The step starts only when `PUSH_READS` fit,
+   * and sends no more pushes than are left after its reads.
+   */
+  budget?: Budget;
 }
+
+/** Subrequests the chain reads of one step may take (JSON-RPC batches of 40 calls). */
+export const PUSH_READS = 8;
 
 export const STEP_DEFAULTS: StepOptions = { batch: 10, pushBudget: 20, every: 3600 };
 
@@ -55,6 +64,8 @@ export async function reminderStep(
   if (now % 3600 < 60) await prune(db, now);
   const rows = await dueWatches(db, now, opts.batch);
   if (rows.length === 0) return report;
+  // Not enough budget left this minute: the pairs stay due and go first next run.
+  if (opts.budget && !opts.budget.has(PUSH_READS)) return report;
 
   // Circle facts once per circle, then every member's facts in parallel (batched RPC).
   const circles = new Map<string, Promise<CircleFacts | null>>();
@@ -78,7 +89,7 @@ export async function reminderStep(
     }),
   );
 
-  let budget = opts.pushBudget;
+  let budget = opts.budget ? Math.min(opts.pushBudget, opts.budget.left()) : opts.pushBudget;
   for (let i = 0; i < rows.length; i += 1) {
     const r = rows[i]!;
     const f = facts[i];

@@ -192,8 +192,6 @@ export const loans = {
     sort: "Sort",
     searchLabel: "Search by borrower name or address",
     searchPlaceholder: "Search borrower name or address",
-    partial:
-      "This circle is older than the history we can read quickly, so only recent loans are listed. Full history arrives with the activity indexer.",
     loading: "Reading the circle's loans",
     empty:
       "Nobody has asked for a loan yet. When someone does, it shows up here with its vote and repayments.",

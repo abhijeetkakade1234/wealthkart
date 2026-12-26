@@ -1,0 +1,35 @@
+name: Nightly fund-safety campaign
+
+# Deep invariant runs (ADR 0062): every suite in packages/contracts at 1000 runs x depth 200 and
+# 20k fuzz runs (the fund-safety suites through their combined invariant_all). Too slow for every PR; runs once a night and on demand.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deep:
+    name: Contracts (deep profile)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: packages/contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge build --sizes
+      # Everything except the fund-safety campaign, at the deep profile.
+      - run: forge test -vv --no-match-contract 'FundSafety.*InvariantTest'
+        env:
+          FOUNDRY_PROFILE: deep
+      # The fund-safety campaign: one campaign per suite with every check after every call
+      # (invariant_all), so 1000 runs x depth 200 stays inside the job's time limit.
+      - run: forge test -vv --match-contract 'FundSafety.*InvariantTest' --match-test 'invariant_all|test_S_FS_01'
+        env:
+          FOUNDRY_PROFILE: deep

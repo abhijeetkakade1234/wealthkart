@@ -728,8 +728,10 @@ contract CircleVaultReviewLoansTest is LoanBase {
         vault.markDefault(borrower);
         (uint256 i0, uint256 f0,) = vault.interestDue(borrower);
         uint256 debt = LOAN + i0 + f0;
-        for (uint256 mo = 3; mo <= 6; ++mo) {
-            _warpTo(2027, mo, 5, 12, 0, 0); // months pass before the settle
+        // Two months pass before the settle: still inside the settle grace (ADR 0062), so the
+        // settle goes to a vote; after the grace it would settle at once (S-FS-06).
+        for (uint256 mo = 3; mo <= 4; ++mo) {
+            _warpTo(2027, mo, 5, 12, 0, 0);
             _payOthers();
         }
         (uint256 i1, uint256 f1,) = vault.interestDue(borrower);

@@ -65,7 +65,10 @@ export const create = {
     "This uses real money on Avalanche. A circle's money and member limit can't be changed after it's created.",
   submit: "Create circle",
   submitting: "Creating…",
-  fixFields: "Fix the fields marked above",
+  requiredNote: "Fields marked * must be filled in.",
+  fixTitle_one: "{count} field needs fixing before the circle can be created",
+  fixTitle_other: "{count} fields need fixing before the circle can be created",
+  fixHint: "Select one to go to it.",
   picker: {
     legend: "Pick a starting point",
     intro:
@@ -126,6 +129,7 @@ export const create = {
     capMin: "A circle needs room for at least {min} members.",
     capMax: "A circle can have at most {max} members.",
     nameEmpty: "Give the circle a name.",
+    required: "Fill this in.",
     nameLink:
       "Circle names can't contain web addresses or dots, so nobody can use one as a fake link.",
     nameChars: "Use only letters, numbers, spaces and _ - ' &.",

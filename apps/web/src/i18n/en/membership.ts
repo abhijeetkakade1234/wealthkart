@@ -35,7 +35,7 @@ export const membership = {
   // Members table and tallies
   dormantHint_one: "Missed {count} month. The circle can vote to pause their payments.",
   dormantHint_other: "Missed {count} months. The circle can vote to pause their payments.",
-  tallyMarkDormant: "needs more than {pct}% yes",
+  tallyMarkDormant: "needs more than {pct}% yes; if time runs out first, the votes cast decide",
   tallyMarkJoin: "needs {pct}% yes",
   tally_one: "{cast} of {count} vote needed · {yes} yes, {no} no · {mark}",
   tally_other: "{cast} of {count} votes needed · {yes} yes, {no} no · {mark}",

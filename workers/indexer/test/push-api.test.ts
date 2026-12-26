@@ -70,13 +70,19 @@ async function subscribe(
   device: Awaited<ReturnType<typeof deviceKeys>>,
   endpoint = ENDPOINT,
   circles = [CIRCLE],
+  /** When the device signs up. Tests with a fixed clock pass a time before it, never today's. */
+  atMs = Date.now(),
 ) {
-  const s = await signedMessage({ endpoint });
-  return call("/v1/push/subscribe", {
-    ...s,
-    subscription: { endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
-    circles,
-  });
+  const s = await signedMessage({ endpoint, nowSec: Math.floor(atMs / 1000) });
+  return call(
+    "/v1/push/subscribe",
+    {
+      ...s,
+      subscription: { endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+      circles,
+    },
+    atMs,
+  );
 }
 
 describe("push API on the D1 shim (ADR 0052)", () => {
@@ -359,6 +365,9 @@ describe("Web Push sending (RFC 8291/8292)", () => {
 describe("reminder cron step", () => {
   const DEC = 24323;
   const now = Date.parse("2026-12-09T03:00:00Z");
+  // Devices sign up a minute before the fixed clock. Signing up at the real time made these
+  // tests fail once the real date passed 9 Dec 2026 (the device looked like it joined later).
+  const signedUp = now - 60_000;
   const facts: CircleFacts = {
     address: CIRCLE,
     name: "Sunday Savers",
@@ -396,7 +405,7 @@ describe("reminder cron step", () => {
   it("S-REM-27 sends each reminder once per stage, groups votes, and waits an hour before looking again", async () => {
     const s = await setup();
     const device = await deviceKeys();
-    await subscribe(s.call, device);
+    await subscribe(s.call, device, ENDPOINT, [CIRCLE], signedUp);
     const r = reader(unpaid);
     const first = await reminderStep(s.db, r, s.vapid, now, undefined, s.service.fetcher);
     expect(first).toEqual({ checked: 1, sent: 2, dropped: 0 });
@@ -424,14 +433,14 @@ describe("reminder cron step", () => {
 
   it("S-REM-28 a device the push service says is gone is removed; leaving the circle stops the watch", async () => {
     const s = await setup();
-    await subscribe(s.call, await deviceKeys());
+    await subscribe(s.call, await deviceKeys(), ENDPOINT, [CIRCLE], signedUp);
     s.service.setStatus(410);
     await reminderStep(s.db, reader(unpaid), s.vapid, now, undefined, s.service.fetcher);
     expect(await s.db.prepare("SELECT COUNT(*) AS n FROM push_subs").first()).toEqual({ n: 0 });
     expect(await s.db.prepare("SELECT COUNT(*) AS n FROM push_watch").first()).toEqual({ n: 0 });
 
     const t = await setup();
-    await subscribe(t.call, await deviceKeys());
+    await subscribe(t.call, await deviceKeys(), ENDPOINT, [CIRCLE], signedUp);
     const left = { ...unpaid, active: false, due: null, canVote: [] };
     const rep = await reminderStep(t.db, reader(left), t.vapid, now, undefined, t.service.fetcher);
     expect(rep.dropped).toBe(1);
@@ -440,7 +449,7 @@ describe("reminder cron step", () => {
 
   it("S-REM-29 RPC trouble retries in 15 minutes; a small push budget carries over to the next run", async () => {
     const s = await setup();
-    await subscribe(s.call, await deviceKeys());
+    await subscribe(s.call, await deviceKeys(), ENDPOINT, [CIRCLE], signedUp);
     const failing = reader("fail");
     await reminderStep(s.db, failing, s.vapid, now, undefined, s.service.fetcher);
     await reminderStep(s.db, failing, s.vapid, now + 14 * 60_000, undefined, s.service.fetcher);
@@ -449,7 +458,7 @@ describe("reminder cron step", () => {
     expect(failing.reads).toBe(2);
 
     const t = await setup();
-    await subscribe(t.call, await deviceKeys());
+    await subscribe(t.call, await deviceKeys(), ENDPOINT, [CIRCLE], signedUp);
     const opts = { batch: 10, pushBudget: 1, every: 3600 };
     const ok = reader(unpaid);
     await reminderStep(t.db, ok, t.vapid, now, opts, t.service.fetcher);
@@ -462,8 +471,13 @@ describe("reminder cron step", () => {
 
   it("S-REM-30 a circle switched off is never read", async () => {
     const s = await setup();
-    const token = (await subscribe(s.call, await deviceKeys())).body.token as string;
-    await s.call("/v1/push/circle", { endpoint: ENDPOINT, token, circle: CIRCLE, kinds: 0 });
+    const token = (await subscribe(s.call, await deviceKeys(), ENDPOINT, [CIRCLE], signedUp)).body
+      .token as string;
+    await s.call(
+      "/v1/push/circle",
+      { endpoint: ENDPOINT, token, circle: CIRCLE, kinds: 0 },
+      signedUp,
+    );
     const r = reader(unpaid);
     await reminderStep(s.db, r, s.vapid, now, undefined, s.service.fetcher);
     expect(r.reads).toBe(0);

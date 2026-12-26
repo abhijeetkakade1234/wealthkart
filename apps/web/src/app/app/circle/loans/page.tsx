@@ -22,7 +22,8 @@ import { useT } from "@/i18n/react";
 import { useCoreWallet } from "@/components/wallet/use-core-wallet";
 import { money, useCircleAsset } from "@/lib/asset";
 import { parseCircleId, useChainNow, useCircle } from "@/lib/circle";
-import { useCircleEvents } from "@/lib/events";
+import { historyState, useCircleEvents } from "@/lib/events";
+import { messages } from "@/lib/messages";
 import { useCircleGov } from "@/lib/gov-hooks";
 import { isAhead } from "@/lib/governance";
 import { useMemberName, useMyLoan, useOpenLoanRequests } from "@/lib/loan-hooks";
@@ -233,6 +234,16 @@ function Backing({ circle, me }: { circle: Address; me: Address | undefined }) {
       ),
     [q.data, lower],
   );
+  // Only a failure needs saying here; the full list below shows the other history states.
+  if (historyState(q) === "error") {
+    return (
+      <StateView
+        state="error"
+        message={messages.historyUnavailable()}
+        onRetry={() => q.refetch()}
+      />
+    );
+  }
   return (
     <>
       {backed.map((r) => (

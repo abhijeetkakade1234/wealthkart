@@ -77,7 +77,8 @@ export function quorumVotes(eligible: number, quorumPct: number): number {
 
 /**
  * Same decision as Membership._outcome. "open" means not decided yet. Before the window
- * ends a request is decided only when the remaining votes can't change the result.
+ * ends a request is decided only when the remaining votes can't change the result. A dormant
+ * vote never expires: once its window ends without quorum the votes cast decide (ADR 0064).
  */
 export function voteOutcome(t: Tally, ended: boolean): VoteOutcome {
   const { eligible: e, yes, no, quorumPct } = t;
@@ -87,7 +88,7 @@ export function voteOutcome(t: Tally, ended: boolean): VoteOutcome {
   if (quorum && passes(kind, yes, e)) return "approved";
   if (!passes(kind, e - no, e)) return "rejected";
   if (!ended) return "open";
-  if (!quorum) return "expired";
+  if (!quorum && kind !== "dormant") return "expired";
   return passes(kind, yes, cast) ? "approved" : "rejected";
 }
 

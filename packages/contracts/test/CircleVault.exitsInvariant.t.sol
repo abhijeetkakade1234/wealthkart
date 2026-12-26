@@ -244,7 +244,7 @@ contract CircleVaultExitsInvariantTest is CircleVaultBase {
         for (uint256 i = 0; i < everyone.length; ++i) {
             Membership.Member memory m = vault.memberOf(everyone[i]);
             if (m.exiting) ++flagged;
-            if (m.active && m.voter && !m.dormant && !m.exiting) ++voters;
+            if (m.active && m.voter && !m.dormant && !m.exiting && !m.frozen) ++voters;
         }
         assertEq(flagged, n, "exiting flag only on queued members");
         assertEq(vault.voterCount(), voters, "leavers are out of the quorum base");

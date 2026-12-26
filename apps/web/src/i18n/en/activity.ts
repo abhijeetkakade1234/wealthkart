@@ -14,8 +14,6 @@ export const activity = {
   filterLoan: "Loans",
   searchLabel: "Search by name, address or transaction",
   searchPlaceholder: "Search name, address or tx",
-  partial:
-    "This circle is older than the history we can read quickly, so only recent activity is shown. Full history arrives with the activity indexer.",
   reading: "Reading the circle's history",
   emptyNone:
     "Nothing has happened in this circle yet. Payments, new members and votes will show up here.",
@@ -111,6 +109,22 @@ export const activity = {
   settledWithGuarantor:
     "{name}'s defaulted loan was settled: {fromBorrower} from their savings and {fromGuarantor} from {guarantor}'s.",
   settledLoss: "{lost} couldn't be covered and is shared by everyone.",
+
+  // Backup wallet (nominee, ADR 0056)
+  nomineeSet: "{name} named {nominee} as their backup wallet.",
+  nomineeCleared: "{name} removed their backup wallet.",
+  claimRequested: "{nominee}, the backup wallet {name} named, asked the circle for {name}'s share.",
+  votedYesClaim: "{voter} voted yes on paying {name}'s share to their backup wallet.",
+  votedNoClaim: "{voter} voted no on paying {name}'s share to their backup wallet.",
+  claimApproved:
+    "Vote closed: {name}'s share goes to {nominee} after the notice period, unless {name} cancels.",
+  claimRejected: "Vote closed: the circle chose not to pay {name}'s share to their backup wallet.",
+  claimExpired:
+    "Vote closed: time ran out before enough members voted on the claim for {name}'s share.",
+  claimOther: "Vote on the claim for {name}'s share closed ({status}).",
+  claimClosedAnon: "A backup wallet claim closed: {status}.",
+  claimCancelled: "{name} cancelled the claim on their share, so it stays theirs.",
+  nomineePaid: "{name}'s share of {amount} was paid to their backup wallet {nominee}.",
 } as const;
 
 registerEn("activity", activity);

@@ -10,11 +10,8 @@ import type { PlainKey } from "@/i18n/types";
 import { INDEXER_URL } from "@/lib/events";
 import "@/i18n/en/reminders";
 
-/** Public VAPID key (base64url). Empty = reminders aren't set up for this build. */
-export const VAPID_PUBLIC_KEY = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
-
-/** Reminders need the indexer Worker (it sends them) and a VAPID key. */
-export const REMINDERS_CONFIGURED = Boolean(INDEXER_URL && VAPID_PUBLIC_KEY);
+/** Public VAPID key (base64url). Required at build time (next.config.ts, ADR 0063). */
+export const VAPID_PUBLIC_KEY = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
 
 /** Mirrors `workers/indexer/src/push/kinds.ts`. */
 export const KIND = { due: 1, late: 2, interest: 4, votes: 8, money: 16 } as const;

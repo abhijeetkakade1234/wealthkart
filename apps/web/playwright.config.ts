@@ -11,6 +11,7 @@ import {
   INDEXER_URL,
   WEB_PORT,
 } from "./e2e/support/env";
+import { E2E_WC_PROJECT_ID } from "./e2e/support/phone";
 import { foundryBin } from "./e2e/support/local-chain.cjs";
 
 /**
@@ -51,6 +52,8 @@ const VAPID = {
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts",
+  // The Fuji rehearsal smoke runs only from `pnpm rehearse:fuji` (playwright.rehearsal.config.ts).
+  testIgnore: "**/rehearsal.e2e.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -67,15 +70,16 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: `"${foundryBin("anvil")}" --port ${ANVIL_PORT} --chain-id ${CHAIN_ID} --silent`,
+      command: `"${foundryBin("anvil")}" --port ${ANVIL_PORT} --chain-id ${CHAIN_ID} --accounts 14 --silent`,
       port: ANVIL_PORT,
       reuseExistingServer: !process.env.CI,
     },
     {
-      // Charts and the activity feed read history through the indexer, like production.
+      // Charts and the activity feed read history only through the indexer (ADR 0063).
       command: "node e2e/indexer.mjs",
       url: `${INDEXER_URL}/v1/health`,
-      timeout: 120_000,
+      // It builds the sdk and applies migrations while the web build runs next to it.
+      timeout: 300_000,
       reuseExistingServer: !process.env.CI,
       env: {
         INDEXER_PORT: String(INDEXER_PORT),
@@ -97,6 +101,8 @@ export default defineConfig({
         NEXT_PUBLIC_FACTORY_OVERRIDE: FACTORY_ADDRESS,
         NEXT_PUBLIC_INDEXER_URL: INDEXER_URL,
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: VAPID.publicKey,
+        // A dummy Reown id so "Use Core on your phone" shows; the relay is stubbed (ADR 0060).
+        NEXT_PUBLIC_WC_PROJECT_ID: E2E_WC_PROJECT_ID,
       },
     },
   ],

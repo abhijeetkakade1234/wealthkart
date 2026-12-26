@@ -3,6 +3,7 @@
  * `import { Button, StateView } from "@/components/kit";`
  */
 export { Button, type ButtonState, type KitButtonProps } from "./button";
+export { Spinner, type SpinnerProps, type SpinnerSize } from "./spinner";
 export {
   AnimatedIcon,
   DrawCheck,

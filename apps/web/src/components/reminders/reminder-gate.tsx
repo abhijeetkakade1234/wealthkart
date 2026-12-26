@@ -13,8 +13,8 @@ import { reminderError, type ReminderStatus } from "@/lib/use-reminders";
 import "@/i18n/en/reminders";
 
 /**
- * Everything before reminders are on for this device (ADR 0052): loading, not set up on this
- * site, unsupported browser, iPhone needing Add to Home Screen, notifications blocked, off, or
+ * Everything before reminders are on for this device (ADR 0052): loading,
+ * unsupported browser, iPhone needing Add to Home Screen, notifications blocked, off, or
  * on for another wallet. Renders nothing once they're on, so cards show their switches.
  */
 export function ReminderGate({
@@ -37,13 +37,6 @@ export function ReminderGate({
         <Skeleton className="h-5 w-2/3 rounded-md" />
         <Skeleton className="h-10 w-44 rounded-[10px]" />
       </div>
-    );
-  }
-  if (status === "not-set-up") {
-    return (
-      <InlineAlert tone="info" icon={BellOff}>
-        {messages.remindersNotSetUp()}
-      </InlineAlert>
     );
   }
   if (status === "unsupported") {

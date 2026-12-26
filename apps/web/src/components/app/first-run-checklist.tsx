@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Check, CircleHelp, Loader2, X } from "lucide-react";
+import { ArrowUpRight, Check, CircleHelp, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useBalance } from "wagmi";
 
-import { Button } from "@/components/kit";
+import { Button, Spinner } from "@/components/kit";
 import { useCoreWallet } from "@/components/wallet/use-core-wallet";
 import { useT } from "@/i18n/react";
 import type { PlainKey } from "@/i18n/types";
@@ -40,6 +40,7 @@ export function FirstRunChecklist({ inCircle }: { inCircle: boolean | undefined 
 
   // Stored per wallet; read after mount so the static HTML never depends on storage.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(address ? readFirstRun(address) : null);
   }, [address]);
 
@@ -141,7 +142,7 @@ function StatusMark({ status }: { status: ChecklistItem["status"] }) {
   if (status === "checking") {
     return (
       <span className={cn(base, "border-border text-muted-foreground")}>
-        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        <Spinner size={14} />
       </span>
     );
   }

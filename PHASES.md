@@ -3,17 +3,17 @@
 Where WealthKart is, phase by phase. The open items for right now are in [TODO.md](TODO.md).
 Every task with its tick box is in [docs/STATUS.md](docs/STATUS.md); what each phase is for is in [PLAN.md](PLAN.md) §5.
 
-Last updated: 2026-11-17
+Last updated: 2026-12-25
 
-| Phase | What it delivers                                                                   | Status                                                                                                                                                                                                         |
-| ----- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0     | Foundation: monorepo, CI, rules engine matching G1, Core sign-in, design system    | **Done** (owner actions left, see TODO)                                                                                                                                                                        |
-| 1     | MVP on Fuji: circles, monthly AVAX payments, join by vote, dormant members, charts | **Done** (milestone deferred to the end)                                                                                                                                                                       |
-| 2     | Loans and governance: loan votes, interest, tenors, defaults, exits, rule changes  | **Done**: contracts reviewed and fixed (239 tests), all screens with Playwright tests                                                                                                                          |
-| 3     | Audit and mainnet beta: full analytics, external audit, G1 live on mainnet         | **Code done**: bug bounty, external audit and mainnet deploy are owner/external                                                                                                                                |
-| 4     | Growth: landing page, reminders, circle templates, Hindi and Marathi, onboarding   | **All features built**: landing page, reminders, templates, onboarding guide, Hindi and Marathi, draft legal pages, test USDT faucet, `pnpm dev:local`; open: USDT loan E2E, lawyer and native-speaker reviews |
-| 5     | USDC vaults and a WealthKart L1                                                    | Later                                                                                                                                                                                                          |
-| 6     | Ecosystem: reputation-based credit lines, optional reserve yield by vote           | Later                                                                                                                                                                                                          |
+| Phase | What it delivers                                                                   | Status                                                                                                                                                                                                                               |
+| ----- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0     | Foundation: monorepo, CI, rules engine matching G1, Core sign-in, design system    | **Done** (owner actions left, see TODO)                                                                                                                                                                                              |
+| 1     | MVP on Fuji: circles, monthly AVAX payments, join by vote, dormant members, charts | **Done** (milestone deferred to the end)                                                                                                                                                                                             |
+| 2     | Loans and governance: loan votes, interest, tenors, defaults, exits, rule changes  | **Done**: contracts reviewed and fixed (239 tests), all screens with Playwright tests                                                                                                                                                |
+| 3     | Audit and mainnet beta: full analytics, external audit, G1 live on mainnet         | **Code done**, fund-safety campaign passed (ADR 0062): bug bounty, external audit and mainnet deploy are owner/external                                                                                                              |
+| 4     | Growth: landing page, reminders, circle templates, Hindi and Marathi, onboarding   | **All features built**: landing page, reminders, templates, onboarding guide, Hindi and Marathi, draft legal pages, test USDT faucet, `pnpm dev:local`, USDT loan E2E, `pnpm rehearse:fuji`; open: lawyer and native-speaker reviews |
+| 5     | USDC vaults and a WealthKart L1                                                    | Later                                                                                                                                                                                                                                |
+| 6     | Ecosystem: reputation-based credit lines, optional reserve yield by vote           | Later                                                                                                                                                                                                                                |
 
 **When is it finished?** The full product is done at the end of **Phase 4**: Phase 3 puts it live on mainnet after an external audit, and Phase 4 adds the growth features. Phases 5 and 6 are optional expansion.
 
@@ -26,12 +26,17 @@ Done:
 - Onboarding guide at `/start` for people new to crypto, linked from sign-in and the landing page, plus a "Before you start" checklist on the home screen (ADR 0054)
 - Reminders on your phone or computer (Web Push): an installment due in 3 days, tomorrow or today, a late fee about to start, loan interest, a vote waiting for you, money ready to collect. Keyed by wallet only, one signature to turn on, switches per circle, times in UTC with your own time added (ADR 0052)
 - Backup wallet (nominee, ADR 0016 and 0056): a member names one wallet that can ask for their share after they go dormant; the circle votes, a notice of at least 30 days runs, and the member can cancel until it is paid
+- Backup wallet steps show in the circle's activity feed in all three languages; the indexer's every-minute run stays inside the free tier's request limit and checks up to 200 circles a minute (ADR 0058)
 
+- Sign in with Core on your phone (ADR 0060): a QR code on computers, a direct link into the Core app on phones, through WalletConnect, loaded only when tapped
+- No optional features (ADR 0063): circle history comes only from the indexer, and every screen built from it says plainly when the indexer is down, behind or still reading a new circle; every build needs the indexer, the reminder key and the phone sign-in id
 - Hindi and Marathi (ADR 0057): every app screen, sign-in and the checklist, switchable in the header or Settings and remembered on the device; the landing page, `/start` and `/how-it-works` also at `/hi/` and `/mr/` for search engines
+- Next.js 16 with React 19.3 (ADR 0065): production builds with Turbopack in about 1.5 minutes instead of 7.5, same static pages and routes, stricter React lint rules
 
 Left:
 
 - A native speaker reviews the Hindi and Marathi wording before mainnet
+- Three screens still read device storage in an effect after loading; move them to the React 19.3 pattern (ADR 0065)
 
 ## Phase 2 (done)
 
@@ -61,6 +66,7 @@ Done:
 - Circles of 3 to 50 members, in AVAX or USDT (chosen once, never changed), with two independent reviews of the USDT code and their fixes
 - Fuji or mainnet chosen by the environment: `main` deploys to Cloudflare Production (Fuji now, mainnet after the audit), `dev` to Preview on Fuji, `abhijeet` nowhere
 - Indexer stays inside D1's 500 MB free tier, with an alert before it fills
+- Fund-safety campaign (ADR 0062) and the quorum fix (ADR 0064): members who can't vote no longer stall votes
 
 Left:
 

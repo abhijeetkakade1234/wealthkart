@@ -40,18 +40,9 @@ jobs:
       - run: pnpm --filter @wealthkart/indexer test
       - name: Refuse placeholder settings
         working-directory: workers/indexer
-        run: |
-          # Only the chosen network's settings.
-          if [ "$NETWORK" = "mainnet" ]; then
-            top=$(sed -n '/^\[env\.mainnet/,/^\[env\.e2e/p' wrangler.toml)
-          else
-            top=$(sed '/^\[env\./,$d' wrangler.toml)
-          fi
-          if echo "$top" | grep -q '00000000-0000-0000-0000-000000000000' \
-            || echo "$top" | grep -q '^FACTORY = "0x0000000000000000000000000000000000000000"'; then
-            echo "Set the D1 database id and the factory address in wrangler.toml first." >&2
-            exit 1
-          fi
+        # Same script `pnpm rehearse:fuji` runs (ADR 0061): database_id, FACTORY and FROM_BLOCK
+        # of the chosen network's section must be filled in.
+        run: node scripts/check-deploy-config.mjs --network "$NETWORK"
       - name: Apply D1 migrations
         working-directory: workers/indexer
         env:

@@ -15,7 +15,8 @@ import {MockUSDT} from "./MockUSDT.sol";
 ///      `USDT_ADDRESS` is the C-Chain USDt below or unset (AVAX-only factory).
 ///      Usage (from packages/contracts):
 ///        forge script script/DeployFactory.s.sol --rpc-url fuji --broadcast --private-key $DEPLOYER_PRIVATE_KEY
-///      Writes ../sdk/src/deployments/<chainId>.json, which the app reads.
+///      Writes ../sdk/src/deployments/<chainId>.json, which the app reads (or `DEPLOYMENT_OUT`,
+///      a path under cache/rehearsal/, for the local rehearsal of ADR 0061).
 ///
 ///      USDT circles (ADR 0046): the factory takes one USDT address, fixed for its lifetime.
 ///      - `USDT_ADDRESS` set: that token is used (mainnet: Avalanche C-Chain USDt
@@ -54,8 +55,13 @@ contract DeployFactory is Script {
         vm.serializeAddress(obj, "circleFactory", address(factory));
         vm.serializeAddress(obj, "usdt", usdt);
         string memory json = vm.serializeUint(obj, "fromBlock", block.number);
-        string memory path = string.concat(
-            vm.projectRoot(), "/../sdk/src/deployments/", vm.toString(block.chainid), ".json"
+        // `DEPLOYMENT_OUT` (ADR 0061): the Fuji rehearsal writes to cache/rehearsal/ instead, so
+        // it never overwrites the committed file. Real deploys leave it unset.
+        string memory path = vm.envOr(
+            "DEPLOYMENT_OUT",
+            string.concat(
+                vm.projectRoot(), "/../sdk/src/deployments/", vm.toString(block.chainid), ".json"
+            )
         );
         vm.writeJson(json, path);
 
