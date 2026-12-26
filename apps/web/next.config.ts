@@ -144,6 +144,10 @@ const nextConfig: NextConfig = {
   // here. Without 127.0.0.1 (the URL `pnpm dev:local` prints) the page never hydrates and no
   // button responds. Dev only: the static export ignores it.
   allowedDevOrigins: ["127.0.0.1"],
+  // Next 16 `next dev` writes an AGENTS.md of its own into this folder. The repo keeps its
+  // instructions in the root CLAUDE.md and docs/, so it stays off (and dev removes the file).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Turbopack builds dev and production since Next 16 (ADR 0065); there is no webpack config.
   turbopack: {
     // Turbopack alias keys match the import exactly (webpack needed a trailing `$`).
