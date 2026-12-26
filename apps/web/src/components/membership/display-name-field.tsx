@@ -1,7 +1,7 @@
 "use client";
 
 import { circleVaultAbi } from "@wealthkart/sdk";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { Address } from "viem";
 import { useReadContract } from "wagmi";
 
@@ -10,6 +10,7 @@ import { displayNameProblem, NAME_MAX } from "@/lib/membership";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import "@/i18n/en/membership";
+import { Spinner } from "@/components/kit";
 
 export const inputCls =
   "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-[15px] outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15";
@@ -100,7 +101,7 @@ export function DisplayNameField({
         />
         <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
           {state === "checking" ? (
-            <Loader2 className="size-4 animate-spin" strokeWidth={1.5} aria-hidden />
+            <Spinner strokeWidth={1.5} />
           ) : state === "available" ? (
             <Check className="size-4 text-good" strokeWidth={1.5} aria-hidden />
           ) : bad ? (

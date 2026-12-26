@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Check, ExternalLink, LoaderCircle, X } from "lucide-react";
+import { Check, ExternalLink, X } from "lucide-react";
 
 import { useT } from "@/i18n/react";
 import { messages } from "@/lib/messages";
 import { cn } from "@/lib/utils";
+import { Spinner } from "./spinner";
 
 /**
  * Pending-transaction tracker (docs/ui.md §10): Confirm in Core -> Sending -> Confirmed.
@@ -127,7 +128,7 @@ function StepDot({ state }: { state: StepState }) {
     case "current":
       return (
         <span className={cn(base, "border-brand/25 bg-brand-soft text-brand")} aria-hidden>
-          <LoaderCircle size={14} strokeWidth={2} className="animate-spin" />
+          <Spinner size={14} strokeWidth={2} />
         </span>
       );
     case "failed":

@@ -140,6 +140,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@wealthkart/rules"],
+  // `next dev` 16 serves its scripts and live reload only to localhost unless the host is listed
+  // here. Without 127.0.0.1 (the URL `pnpm dev:local` prints) the page never hydrates and no
+  // button responds. Dev only: the static export ignores it.
+  allowedDevOrigins: ["127.0.0.1"],
   // Turbopack builds dev and production since Next 16 (ADR 0065); there is no webpack config.
   turbopack: {
     // Turbopack alias keys match the import exactly (webpack needed a trailing `$`).

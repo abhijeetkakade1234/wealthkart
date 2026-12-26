@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { Toaster as Sonner } from "sonner";
+import { Spinner } from "./spinner";
 
 /**
  * The single toast region (docs/ui.md §12). Mounted once in the root layout.
@@ -40,13 +41,7 @@ export function Toaster() {
         error: <CircleAlert size={18} strokeWidth={1.5} className="text-bad" />,
         info: <Info size={18} strokeWidth={1.5} className="text-brand" />,
         warning: <TriangleAlert size={18} strokeWidth={1.5} className="text-warn" />,
-        loading: (
-          <LoaderCircle
-            size={18}
-            strokeWidth={1.5}
-            className="animate-spin text-muted-foreground"
-          />
-        ),
+        loading: <Spinner size={18} strokeWidth={1.5} className="text-muted-foreground" />,
       }}
       toastOptions={{
         unstyled: false,

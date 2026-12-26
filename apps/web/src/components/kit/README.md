@@ -8,6 +8,7 @@
 | Path                        | Purpose                                                                                             |
 | --------------------------- | --------------------------------------------------------------------------------------------------- |
 | `button.tsx`                | `Button`: idle → pressed → working → done / failed; blocks double submits; `disabledReason` tooltip |
+| `spinner.tsx`               | `Spinner`: the one loading spinner; turns a composited wrapper at an even size so it never shimmers |
 | `animated-icon.tsx`         | `AnimatedIcon` (nudge, draw, spin, lift, rotate) and `DrawCheck`; reduced-motion aware              |
 | `state-view.tsx`            | `StateView`: loading, success, empty, error, failed, stale, offline, access                         |
 | `tx-tracker.tsx`            | `TxTracker`: Confirm in Core → Sending → Confirmed (+ failed), explorer link                        |
@@ -17,6 +18,6 @@
 | `toaster.tsx`               | The single sonner `Toaster` (bottom-right desktop, top on phones), mounted in the root layout       |
 | `global-error-handlers.tsx` | `unhandledrejection` / `error` listeners that show a friendly toast                                 |
 | `index.ts`                  | Public exports                                                                                      |
-| `__tests__/`                | S-UX-01, S-UX-02, S-UX-04 tests                                                                     |
+| `__tests__/`                | S-UX-01, S-UX-02, S-UX-04, S-UX-13 tests                                                            |
 
 **Rules:** every user-facing string comes from `@/lib/messages`; no emojis (lint enforces it); lucide icons at 1.5px stroke; motion stays at 150–300 ms and switches off with `prefers-reduced-motion`. Data calls go through `@/lib/safe-call`, results are reported with `notify` from `@/lib/toast`.

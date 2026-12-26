@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, CircleDollarSign, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDollarSign, X, type LucideIcon } from "lucide-react";
 
 import { TxFor } from "@/components/app/tx-for";
-import { Button } from "@/components/kit";
+import { Button, Spinner } from "@/components/kit";
 import { useT } from "@/i18n/react";
 import { type CircleAsset, fmtSmall, isToken } from "@/lib/asset";
 import type { AssetPayment, StepStatus } from "@/lib/use-asset-payment";
@@ -158,10 +158,7 @@ function StepRow({
         ) : status === "failed" ? (
           <X className="size-3.5" strokeWidth={2} />
         ) : status === "working" ? (
-          <LoaderCircle
-            className="size-3.5 animate-spin motion-reduce:animate-none"
-            strokeWidth={2}
-          />
+          <Spinner size={14} strokeWidth={2} />
         ) : (
           n
         )}

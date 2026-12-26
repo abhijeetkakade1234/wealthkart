@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, Clock, LoaderCircle, RefreshCw, Smartphone, X } from "lucide-react";
+import { Check, Clock, RefreshCw, Smartphone, X } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { Button } from "@/components/kit";
+import { Button, Spinner } from "@/components/kit";
 import type { PhoneStep } from "@/components/wallet/use-phone-connect";
 import { useT } from "@/i18n/react";
 import { coreDeepLink, formatCountdown, isPhoneDevice } from "@/lib/phone-wallet";
@@ -81,7 +81,7 @@ export function PhoneConnectPanel({
       {state.step === "waiting" ? <Waiting expiresAt={state.expiresAt} /> : null}
       {state.step === "preparing" ? (
         <p className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin text-brand" strokeWidth={1.75} aria-hidden />
+          <Spinner className="text-brand" />
           {t("login.phonePreparing")}
         </p>
       ) : null}
@@ -172,7 +172,7 @@ function OpenOnPhone({ uri }: { uri: string | undefined }) {
         </a>
       ) : (
         <span className="inline-flex h-12 items-center justify-center gap-2.5 rounded-[12px] bg-primary/80 px-6 text-[15px] font-medium text-primary-foreground">
-          <LoaderCircle className="size-4 animate-spin" strokeWidth={1.75} aria-hidden />
+          <Spinner />
           {t("login.phoneOpen")}
         </span>
       )}
@@ -196,7 +196,7 @@ function Waiting({ expiresAt }: { expiresAt: number }) {
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-muted-foreground">
       <span className="inline-flex items-center gap-2.5" data-testid="phone-waiting">
-        <LoaderCircle className="size-4 animate-spin text-brand" strokeWidth={1.75} aria-hidden />
+        <Spinner className="text-brand" />
         {t("login.phoneWaiting")}
       </span>
       <span className="font-mono text-[12.5px] text-faint">

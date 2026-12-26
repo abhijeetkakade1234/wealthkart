@@ -269,6 +269,7 @@ From [`redteam/2026-12-07-fund-safety.md`](redteam/2026-12-07-fund-safety.md). T
 - S-UX-10 Longest display name (20 chars) and 7-digit amounts → no overflow at 360 px width
 - S-UX-11 Offline → banner, writes disabled, reads from cache marked stale
 - S-UX-12 Reduced motion → no animations, all state changes still visible
+- S-UX-13 Every loading spinner turns a composited wrapper at an even size, so it stays steady and smooth while a transaction keeps the page busy
 
 ### Reputation (S-REP)
 
