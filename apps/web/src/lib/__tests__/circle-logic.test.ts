@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { formatTimeLeft } from "@/components/app/countdown-utc";
 import { pageWindow } from "@/components/app/pagination";
 import { parseCircleId } from "@/lib/circle";
-import { circleNameProblem, DEFAULTS, validate } from "@/lib/circle-form";
+import {
+  circleNameProblem,
+  DEFAULTS,
+  FIELD_ORDER,
+  REQUIRED_FIELDS,
+  validate,
+} from "@/lib/circle-form";
 import { parseAddress, recordSummary } from "@/lib/record";
 
 const SELF = "0x1111111111111111111111111111111111111111" as const;
@@ -57,6 +63,34 @@ describe("create-circle validation (mirrors ADR 0022 bounds)", () => {
   it("rejects names over 48 characters and anything outside plain ASCII (RT-26)", () => {
     expect(validate({ ...DEFAULTS, name: "a".repeat(49) }, SELF).errors.name).toMatch(/48/);
     expect(validate({ ...DEFAULTS, name: "ü".repeat(5) }, SELF).errors.name).toMatch(/Use only/);
+  });
+});
+
+describe("create-circle required fields (S-WEB-73)", () => {
+  it("S-WEB-73 an empty box is 'fill this in', never a silent 0", () => {
+    for (const k of [
+      "holidays",
+      "minPaidToVote",
+      "dueDay",
+      "fee1",
+      "maxMembers",
+      "kMultiplier",
+    ] as const) {
+      const v = validate({ ...DEFAULTS, name: "College Gang", [k]: "  " }, SELF);
+      expect(v.ok, k).toBe(false);
+      expect(v.errors[k], k).toBe("Fill this in.");
+    }
+  });
+
+  it("S-WEB-73 every field but the friends list is required, and an empty name says what to write", () => {
+    expect([...REQUIRED_FIELDS]).toEqual(FIELD_ORDER.filter((k) => k !== "founders"));
+    const v = validate({ ...DEFAULTS, name: "", founders: "" }, SELF);
+    expect(v.errors.name).toBe("Give the circle a name.");
+    expect(v.errors.founders).toBeUndefined();
+  });
+
+  it("S-WEB-73 the defaults with a name pass, so required checks don't block a normal circle", () => {
+    expect(validate({ ...DEFAULTS, name: "College Gang" }, SELF).ok).toBe(true);
   });
 });
 

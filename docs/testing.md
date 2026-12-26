@@ -432,6 +432,7 @@ Worker tests in `workers/indexer/test/push-*.test.ts` (D1 on node:sqlite); app t
 - S-WEB-70 A Windows build's prefetch files (Next 16 writes `__next.<segment>/.../__PAGE__.txt` folders there) are moved to the dotted names the browser asks for (`__next.<segment>.....__PAGE__.txt`); pages, `_tree` and layout files beside them are untouched (ADR 0065)
 - S-WEB-71 On a Linux-style export (CI, Cloudflare Pages) the segment fix changes nothing, and running it twice is safe
 - S-WEB-72 The segment fix stops with a message instead of overwriting a file that already has the dotted name
+- S-WEB-73 Create-circle form: every field but the friends list is required and starred; an empty box says "Fill this in" instead of counting as 0; pressing Create with problems lists each field and moves to the first one; inputs in the two-column grids line up
 
 ### Landing page (S-LAND)
 
@@ -541,6 +542,7 @@ Real static export, local anvil chain posing as Fuji (chain id 43113), test wall
 - S-E2E-53 On a phone browser the phone option leads; tapping it shows "Open Core" with a `core://wc?uri=` link carrying a real pairing uri and no QR; Cancel returns
 - S-E2E-54 The indexer answers 500: the activity page and the circle charts show "We can't load this circle's history right now" with Retry, never an empty feed; the rest of the page works; once the indexer is back, Retry brings the history in (ADR 0063)
 - S-E2E-55 The indexer is unreachable (connection refused): the same error and Retry recovers. The indexer 200 blocks behind: the feed stays with "Showing saved data from ..." and Refresh, which clears it once caught up. The indexer hasn't reached the circle (`known: false`): the charts say the history is being read (no error) and fill in by themselves, without a click, once it has
+- S-E2E-56 Create-circle form: inputs side by side line up, required fields are starred, an emptied box says "Fill this in" on leaving it, and pressing Create with problems lists each field, focuses the first and sends nothing
 - S-E2E-40 A wallet with no circles sees "Get test USDT" on the empty dashboard with the plain note that test USDT has no value; one tap adds exactly 1,000 USDT; on a USDT circle's Pay page the button shows again, adds another 1,000 and Pay is enabled (ADR 0053)
 
 ### Fuji deploy rehearsal (S-REH, ADR 0061)

@@ -54,7 +54,59 @@ test.describe("create a circle and pay", () => {
     await page.waitForURL("**/app/new/");
     await page.getByLabel("Circle name").fill("Claim refund: wealthkart-help.app");
     await page.getByRole("button", { name: "Create circle" }).click();
-    await expect(page.getByText(/can't contain web addresses or dots/)).toBeVisible();
+    // The message shows under the field and again in the list of fields to fix.
+    await expect(page.locator("#name-msg")).toHaveText(/can't contain web addresses or dots/);
+    await expect(page.getByTestId("fix-list")).toContainText("Circle name");
+    await expect(page).toHaveURL(/\/app\/new\/$/);
+  });
+
+  test("S-E2E-56 the create form stars required fields, says what's missing and lines up its inputs", async ({
+    page,
+  }) => {
+    await page.goto("/app/new/");
+    await page.getByRole("button", { name: "Connect Core" }).first().click();
+    await page.waitForURL("**/app/new/");
+
+    // Inputs side by side sit at the same height and size, whatever hints sit under them.
+    for (const [a, b] of [
+      ["installment", "dueDay"],
+      ["secondFeeDay", "holidays"],
+      ["dormantAfter", "minPaidToVote"],
+      ["interestPct", "kMultiplier"],
+    ]) {
+      const ra = await page.locator(`#${a}`).boundingBox();
+      const rb = await page.locator(`#${b}`).boundingBox();
+      expect(Math.abs(ra!.y - rb!.y), `${a} vs ${b} top`).toBeLessThanOrEqual(1);
+      expect(Math.abs(ra!.height - rb!.height), `${a} vs ${b} height`).toBeLessThanOrEqual(1);
+    }
+
+    // Required fields are starred and announced as required; the friends list is optional.
+    await expect(page.locator("#holidays")).toHaveAttribute("aria-required", "true");
+    await expect(page.locator('[data-field="holidays"] label')).toContainText("*");
+    await expect(page.locator("#founders")).not.toHaveAttribute("aria-required", "true");
+
+    // Leaving a box empty shows the problem as soon as you move on, not as a silent 0.
+    await page.getByLabel("Payment holidays per year").fill("");
+    await page.getByLabel("Payments before a new member can vote").focus();
+    await expect(page.locator("#holidays-msg")).toHaveText("Fill this in.");
+    await expect(page.locator("#holidays")).toHaveAttribute("aria-invalid", "true");
+
+    // Pressing Create with problems lists every field, takes you to the first, and sends nothing.
+    await page.getByRole("button", { name: "Create circle" }).click();
+    const list = page.getByTestId("fix-list");
+    await expect(list).toContainText("Circle name");
+    await expect(list).toContainText("Payment holidays per year");
+    await expect(
+      page.getByText("2 fields need fixing before the circle can be created"),
+    ).toBeVisible();
+    await expect(page.locator("#name")).toBeFocused();
+
+    // Each item jumps to its field; fixing everything clears the list.
+    await list.getByRole("button", { name: /Payment holidays per year/ }).click();
+    await expect(page.locator("#holidays")).toBeFocused();
+    await page.locator("#holidays").fill("3");
+    await page.getByLabel("Circle name").fill("Tidy Form Circle");
+    await expect(list).toHaveCount(0);
     await expect(page).toHaveURL(/\/app\/new\/$/);
   });
 });

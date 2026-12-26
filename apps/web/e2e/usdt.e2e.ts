@@ -105,11 +105,11 @@ test.describe("USDT circles and the member cap", () => {
 
     await cap.fill("2");
     await page.getByRole("button", { name: "Create circle" }).click();
-    await expect(page.getByText(/room for at least 3 members/)).toBeVisible();
+    await expect(page.locator("#maxMembers-msg")).toHaveText(/room for at least 3 members/);
     await expect(page).toHaveURL(/\/app\/new\/$/);
 
     await cap.fill("51");
-    await expect(page.getByText(/at most 50 members/)).toBeVisible();
+    await expect(page.locator("#maxMembers-msg")).toHaveText(/at most 50 members/);
     await expect(page.getByTestId("big-circle-note")).toHaveCount(0);
 
     await cap.fill("50");
